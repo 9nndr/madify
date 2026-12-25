@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -31,8 +32,12 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var topBar: LinearLayout
+    private lateinit var homeBtn: ImageView
+    private lateinit var menuBtn: ImageView
     private lateinit var urlInput: EditText
-    private lateinit var fireBadge: TextView
+    private lateinit var firePill: LinearLayout
+    private lateinit var fireIcon: ImageView
+    private lateinit var fireText: TextView
     private lateinit var tabCountBtn: TextView
     private lateinit var progressBar: ProgressBar
     private lateinit var contentFrame: FrameLayout
@@ -40,9 +45,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var craterView: LivingCraterView
     private lateinit var homeClock: TextView
     private lateinit var homeGreeting: TextView
+    private lateinit var homeSearchBox: LinearLayout
+    private lateinit var homeSearchIcon: ImageView
     private lateinit var homeSearch: EditText
     private lateinit var homeTiles: LinearLayout
-    private lateinit var homeChips: LinearLayout
+    private lateinit var homeChipsGrid: LinearLayout
     private lateinit var webView: WebView
 
     private val tabs = mutableListOf<BrowserTab>()
@@ -107,17 +114,24 @@ class MainActivity : AppCompatActivity() {
     private fun buildUi() {
         rootLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+        // Sleek, balanced Top Bar with crisp VectorIcons
         topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            setPadding(dp(8), dp(7), dp(8), dp(7))
         }
-        val homeBtn = iconButton("⌂") { showHome() }
+        homeBtn = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener { showHome() }
+        }
         urlInput = EditText(this).apply {
             setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
             imeOptions = EditorInfo.IME_ACTION_GO
-            textSize = 14f
-            setPadding(dp(12), dp(6), dp(12), dp(6))
+            textSize = 13f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_GO) {
                     openUrl(BrowserStore.resolveInput(text.toString(), store.settings.engine))
@@ -125,21 +139,50 @@ class MainActivity : AppCompatActivity() {
                 } else false
             }
         }
-        fireBadge = iconButton("🔥 0 MB") { sheets.showFireMeter() }.apply { textSize = 11.5f; setPadding(dp(4), 0, dp(4), 0) }
-        tabCountBtn = iconButton("1") { sheets.showTabs() }.apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD }
-        val menuBtn = iconButton("⋮") { sheets.showMainMenu() }
+        firePill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(7), dp(4), dp(8), dp(4))
+            setOnClickListener { sheets.showFireMeter() }
+        }
+        fireIcon = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE }
+        fireText = TextView(this).apply {
+            text = "0 MB"
+            textSize = 10.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setSingleLine(true)
+            includeFontPadding = false
+        }
+        firePill.addView(fireIcon, LinearLayout.LayoutParams(dp(13), dp(13)).apply { marginEnd = dp(3) })
+        firePill.addView(fireText)
 
-        topBar.addView(homeBtn, LinearLayout.LayoutParams(dp(34), dp(36)))
-        topBar.addView(urlInput, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
-        topBar.addView(fireBadge, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)))
-        topBar.addView(tabCountBtn, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(4) })
-        topBar.addView(menuBtn, LinearLayout.LayoutParams(dp(32), dp(36)))
+        tabCountBtn = TextView(this).apply {
+            text = "1"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            setOnClickListener { sheets.showTabs() }
+        }
+        menuBtn = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setOnClickListener { sheets.showMainMenu() }
+        }
+
+        topBar.addView(homeBtn, LinearLayout.LayoutParams(dp(34), dp(34)))
+        topBar.addView(urlInput, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginStart = dp(5); marginEnd = dp(5) })
+        topBar.addView(firePill, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)))
+        topBar.addView(tabCountBtn, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(5) })
+        topBar.addView(menuBtn, LinearLayout.LayoutParams(dp(30), dp(34)).apply { marginStart = dp(2) })
 
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100; visibility = View.GONE
         }
         contentFrame = FrameLayout(this)
 
+        // Start Page (Living Crater) — properly centered clock, date, search pill, labeled tiles, 2x2 chips grid!
         homeView = FrameLayout(this)
         craterView = LivingCraterView(this)
         homeView.addView(craterView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
@@ -147,24 +190,43 @@ class MainActivity : AppCompatActivity() {
         val homeOverlay = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(72), dp(22), dp(24))
+            setPadding(dp(22), dp(76), dp(22), dp(24))
         }
         homeClock = TextView(this).apply {
-            textSize = 58f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
-            setShadowLayer(12f, 0f, 4f, 0x88000000.toInt())
+            textSize = 62f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setShadowLayer(16f, 0f, 4f, 0x99000000.toInt())
         }
         homeGreeting = TextView(this).apply {
-            textSize = 15f; setTextColor(0xEEFFFFFF.toInt())
-            setShadowLayer(8f, 0f, 2f, 0x88000000.toInt())
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(0xEEFFFFFF.toInt())
+            setShadowLayer(10f, 0f, 2f, 0x99000000.toInt())
+        }
+
+        homeSearchBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(2), dp(16), dp(2))
+            background = GradientDrawable().apply {
+                setColor(0xCC1B1726.toInt())
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), 0x55FFFFFF)
+            }
+        }
+        homeSearchIcon = ImageView(this).apply {
+            setImageDrawable(VectorIcons.drawable(this@MainActivity, VectorIcons.Icon.SEARCH, 0xCCFFFFFF.toInt(), 18))
         }
         homeSearch = EditText(this).apply {
-            setSingleLine(true); imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setTextColor(Color.WHITE); setHintTextColor(0xCCFFFFFF.toInt())
-            background = GradientDrawable().apply {
-                setColor(0xB81C1828.toInt()); cornerRadius = dp(26).toFloat()
-                setStroke(dp(1), 0x66FFFFFF)
-            }
-            setPadding(dp(20), dp(13), dp(20), dp(13))
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            textSize = 14f
+            background = null
+            setTextColor(Color.WHITE)
+            setHintTextColor(0xBBFFFFFF.toInt())
+            setPadding(dp(10), dp(12), dp(10), dp(12))
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                     openUrl(BrowserStore.resolveInput(text.toString(), store.settings.engine))
@@ -172,14 +234,24 @@ class MainActivity : AppCompatActivity() {
                 } else false
             }
         }
-        homeTiles = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        homeChips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        homeSearchBox.addView(homeSearchIcon, LinearLayout.LayoutParams(dp(20), dp(20)))
+        homeSearchBox.addView(homeSearch, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        homeOverlay.addView(homeClock)
-        homeOverlay.addView(homeGreeting, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(28) })
-        homeOverlay.addView(homeSearch, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(24) })
-        homeOverlay.addView(homeTiles, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(22) })
-        homeOverlay.addView(homeChips)
+        homeTiles = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        // Clean 2x2 grid for quick chips so nothing EVER overflows or squashes vertically!
+        homeChipsGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+
+        homeOverlay.addView(homeClock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        homeOverlay.addView(homeGreeting, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(28) })
+        homeOverlay.addView(homeSearchBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { bottomMargin = dp(26) })
+        homeOverlay.addView(homeTiles, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(24) })
+        homeOverlay.addView(homeChipsGrid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         homeView.addView(homeOverlay, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
 
         webView = WebView(this).apply {
@@ -244,14 +316,20 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = pal.surface
         window.navigationBarColor = pal.bg
 
+        homeBtn.setImageDrawable(VectorIcons.drawable(this, VectorIcons.Icon.HOME, pal.text, 19))
+        menuBtn.setImageDrawable(VectorIcons.drawable(this, VectorIcons.Icon.MENU, pal.text, 19))
+        fireIcon.setImageDrawable(VectorIcons.drawable(this, VectorIcons.Icon.FLAME, pal.accent, 13))
+        fireText.setTextColor(pal.accent)
+        firePill.background = GradientDrawable().apply {
+            setColor(pal.card); cornerRadius = dp(15).toFloat(); setStroke(dp(1), pal.border)
+        }
+
         urlInput.hint = LangManager.tr("Cari di web atau ketik alamat")
         urlInput.setTextColor(pal.text)
         urlInput.setHintTextColor(pal.dim)
         urlInput.background = GradientDrawable().apply {
             setColor(pal.card); cornerRadius = dp(18).toFloat(); setStroke(dp(1), pal.border)
         }
-        fireBadge.setTextColor(pal.accent)
-        tabCountBtn.setTextColor(Color.WHITE)
         tabCountBtn.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(theme.start, theme.end)).apply {
             cornerRadius = dp(9).toFloat()
         }
@@ -263,28 +341,76 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun refreshHomeChips() {
-        homeChips.removeAllViews()
-        listOf(
-            "🔥 ${LangManager.tr("Tab Bara")}" to { createEmberTab() },
-            "★ ${LangManager.tr("Bookmark")}" to { sheets.showBookmarks() },
-            "↓ ${LangManager.tr("Unduhan")}" to { sheets.showDownloads() },
-            "⚙ ${LangManager.tr("Pengaturan")}" to { sheets.showSettings() }
-        ).forEach { (lbl, act) -> homeChips.addView(chipButton(lbl, act)) }
+        homeChipsGrid.removeAllViews()
+        val pal = ThemeRegistry.palette(this, store.settings.mode, store.settings.accent)
+        val items = listOf(
+            Triple(VectorIcons.Icon.FLAME, LangManager.tr("Tab Bara"), pal.accent) to { createEmberTab() },
+            Triple(VectorIcons.Icon.STAR, LangManager.tr("Bookmark"), Color.WHITE) to { sheets.showBookmarks() },
+            Triple(VectorIcons.Icon.DOWNLOAD, LangManager.tr("Unduhan"), Color.WHITE) to { sheets.showDownloads() },
+            Triple(VectorIcons.Icon.SETTINGS, LangManager.tr("Pengaturan"), Color.WHITE) to { sheets.showSettings() }
+        )
+        for (r in 0..1) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (c in 0..1) {
+                val (meta, act) = items[r * 2 + c]
+                val chip = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(10), dp(11), dp(10), dp(11))
+                    background = GradientDrawable().apply {
+                        setColor(0xC21B1726.toInt())
+                        cornerRadius = dp(16).toFloat()
+                        setStroke(dp(1), 0x44FFFFFF)
+                    }
+                    setOnClickListener { act() }
+                    addView(ImageView(this@MainActivity).apply {
+                        setImageDrawable(VectorIcons.drawable(this@MainActivity, meta.first, meta.third, 16))
+                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(7) })
+                    addView(TextView(this@MainActivity).apply {
+                        text = meta.second
+                        textSize = 12.5f
+                        setSingleLine(true)
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(Color.WHITE)
+                        includeFontPadding = false
+                    })
+                }
+                row.addView(chip, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(4); marginEnd = dp(4); bottomMargin = dp(8)
+                })
+            }
+            homeChipsGrid.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
     }
 
     private fun refreshBookmarkTiles() {
         homeTiles.removeAllViews()
         store.bookmarks.take(4).forEachIndexed { idx, bm ->
             val theme = ThemeRegistry.themeAt((idx * 3 + store.settings.accent) % ThemeRegistry.THEMES.size)
-            val tile = TextView(this).apply {
-                text = bm.title.take(1).uppercase()
-                textSize = 20f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(theme.start, theme.end)).apply {
-                    cornerRadius = dp(15).toFloat()
-                }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
                 setOnClickListener { openUrl(bm.url) }
             }
-            homeTiles.addView(tile, LinearLayout.LayoutParams(dp(54), dp(54)).apply { marginStart = dp(8); marginEnd = dp(8) })
+            val tile = TextView(this).apply {
+                text = bm.title.take(1).uppercase()
+                textSize = 21f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(theme.start, theme.end)).apply {
+                    cornerRadius = dp(16).toFloat()
+                }
+            }
+            val caption = TextView(this).apply {
+                text = bm.title.ifBlank { BrowserStore.hostOf(bm.url) }
+                textSize = 11f
+                setTextColor(0xEEFFFFFF.toInt())
+                gravity = Gravity.CENTER
+                setSingleLine(true)
+                ellipsize = TextUtils.TruncateAt.END
+                setShadowLayer(6f, 0f, 2f, 0xAA000000.toInt())
+            }
+            col.addView(tile, LinearLayout.LayoutParams(dp(54), dp(54)).apply { bottomMargin = dp(5) })
+            col.addView(caption, LinearLayout.LayoutParams(dp(64), ViewGroup.LayoutParams.WRAP_CONTENT))
+            homeTiles.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
 
@@ -313,7 +439,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun createEmberTab() {
         val expires = System.currentTimeMillis() + store.settings.burnMin * 60_000L
-        tabs.add(BrowserTab(UUID.randomUUID().toString(), title = "🔥 ${LangManager.tr("Tab Bara")}", isPrivate = true, isEmber = true, emberExpiresAt = expires))
+        tabs.add(BrowserTab(UUID.randomUUID().toString(), title = LangManager.tr("Tab Bara"), isPrivate = true, isEmber = true, emberExpiresAt = expires))
         activeTabIndex = tabs.lastIndex; tabCountBtn.text = tabs.size.toString()
         Toast.makeText(this, LangManager.trf("Tab Bara  ·  hangus dalam {} menit  ·  tanpa riwayat", store.settings.burnMin), Toast.LENGTH_SHORT).show()
         showHome()
@@ -344,7 +470,7 @@ class MainActivity : AppCompatActivity() {
         if (tabs.isEmpty()) tabs.add(BrowserTab(UUID.randomUUID().toString()))
         activeTabIndex = activeTabIndex.coerceIn(0, tabs.lastIndex)
         tabCountBtn.text = tabs.size.toString()
-        Toast.makeText(this, "🔥 ${LangManager.tr("Tab Bara")} — wiped", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "${LangManager.tr("Tab Bara")} — wiped", Toast.LENGTH_SHORT).show()
         showHome()
     }
 
@@ -354,7 +480,7 @@ class MainActivity : AppCompatActivity() {
             if (idx != activeTabIndex && !t.sleeping && !store.isAwakeSite(t.url)) { t.sleeping = true; count++ }
         }
         webView.freeMemory(); System.gc()
-        Toast.makeText(this, "💤 $count", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "$count", Toast.LENGTH_SHORT).show()
     }
 
     private fun bookmarkCurrentPage() {
@@ -393,25 +519,9 @@ class MainActivity : AppCompatActivity() {
         homeClock.text = SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
         homeGreeting.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())
         val used = currentUsedMb()
-        fireBadge.text = LangManager.holdUnits("🔥 $used MB")
+        fireText.text = LangManager.holdUnits("$used MB")
         val limit = store.settings.memLimitMb.coerceAtLeast(256L).toFloat()
         craterView.heat = (used.toFloat() / limit).coerceIn(0.08f, 1f)
-    }
-
-    private fun iconButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label; textSize = 18f; gravity = Gravity.CENTER; setOnClickListener { onClick() }
-    }
-
-    private fun chipButton(label: String, onClick: () -> Unit): TextView = TextView(this).apply {
-        text = label; textSize = 11.5f; setTextColor(Color.WHITE)
-        setPadding(dp(11), dp(8), dp(11), dp(8))
-        background = GradientDrawable().apply {
-            setColor(0xAA1C1828.toInt()); cornerRadius = dp(16).toFloat(); setStroke(dp(1), 0x55FFFFFF)
-        }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginStart = dp(4); marginEnd = dp(4)
-        }
-        setOnClickListener { onClick() }
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()

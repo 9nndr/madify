@@ -89,8 +89,18 @@ jobs:
             set -x
             adb wait-for-device
 
-            echo "=== install ==="
+            echo "=== 0. the build he already has ==="
+            curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.2.1-initial/madify-previous.apk"
+            adb install -r prev.apk
+            adb shell am start -W -n com.madify.browser/.MainActivity
+            sleep 8
+            adb shell screencap -p /sdcard/00-previous.png
+            adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
+
+            echo "=== 1. install the new build over it, no uninstall ==="
             adb install -r app-release.apk
+            adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
+            adb shell am force-stop com.madify.browser
 
             echo "=== 1. cold launch to the home screen ==="
             adb shell am start -W -n com.madify.browser/.MainActivity
@@ -123,7 +133,7 @@ jobs:
             echo "=== process ==="
             adb shell pidof com.madify.browser || echo "process not running"
 
-            for f in 01-home 02-page 03-menu 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
+            for f in 00-previous 01-home 02-page 03-menu 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
 
       - uses: actions/upload-artifact@v4
         if: always()
