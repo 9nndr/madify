@@ -12,7 +12,8 @@ object VectorIcons {
 
     enum class Icon {
         HOME, MENU, PLUS, MINUS, FLAME, STAR, HISTORY,
-        DOWNLOAD, SEARCH, TRANSLATE, SETTINGS, CLOSE, PIN, CHECK, GLOBE
+        DOWNLOAD, SEARCH, TRANSLATE, SETTINGS, CLOSE, PIN, CHECK, GLOBE,
+        BACK, FORWARD, REFRESH, PUZZLE, DESKTOP, MOON, BOOK, SHARE, COPY, PRINT, SHIELD, CAMERA
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Int = 20, strokeDp: Float = 1.9f): Drawable {
@@ -154,6 +155,73 @@ object VectorIcons {
                         canvas.drawCircle(x(12f), y(12f), s * 0.35f, p)
                         canvas.drawOval(RectF(x(8.2f), y(3.6f), x(15.8f), y(20.4f)), p)
                         canvas.drawLine(x(3.8f), y(12f), x(20.2f), y(12f), p)
+                    }
+                    Icon.BACK -> {
+                        path.moveTo(x(15f), y(5f)); path.lineTo(x(8f), y(12f)); path.lineTo(x(15f), y(19f))
+                        canvas.drawPath(path, p)
+                    }
+                    Icon.FORWARD -> {
+                        path.moveTo(x(9f), y(5f)); path.lineTo(x(16f), y(12f)); path.lineTo(x(9f), y(19f))
+                        canvas.drawPath(path, p)
+                    }
+                    Icon.REFRESH -> {
+                        val oval = RectF(x(4.5f), y(4.5f), x(19.5f), y(19.5f))
+                        canvas.drawArc(oval, -40f, 290f, false, p)
+                        path.moveTo(x(15f), y(4f)); path.lineTo(x(19.5f), y(4.5f)); path.lineTo(x(19f), y(9f))
+                        canvas.drawPath(path, p)
+                    }
+                    Icon.PUZZLE -> {
+                        canvas.drawRoundRect(RectF(x(5f), y(7f), x(19f), y(20f)), s * 0.1f, s * 0.1f, p)
+                        canvas.drawCircle(x(12f), y(5.5f), s * 0.11f, p)
+                    }
+                    Icon.DESKTOP -> {
+                        canvas.drawRoundRect(RectF(x(3f), y(4.5f), x(21f), y(16f)), s * 0.08f, s * 0.08f, p)
+                        canvas.drawLine(x(12f), y(16f), x(12f), y(19.5f), p)
+                        canvas.drawLine(x(8f), y(19.5f), x(16f), y(19.5f), p)
+                    }
+                    Icon.MOON -> {
+                        val oval = RectF(x(4.5f), y(4.5f), x(19.5f), y(19.5f))
+                        canvas.drawArc(oval, 40f, 260f, false, p)
+                        path.moveTo(x(16.5f), y(7.5f)); path.quadTo(x(11f), y(12f), x(16.5f), y(16.5f))
+                        canvas.drawPath(path, p)
+                    }
+                    Icon.BOOK -> {
+                        canvas.drawRoundRect(RectF(x(4.5f), y(4f), x(19.5f), y(20f)), s * 0.08f, s * 0.08f, p)
+                        canvas.drawLine(x(8.5f), y(8.5f), x(15.5f), y(8.5f), p)
+                        canvas.drawLine(x(8.5f), y(12.5f), x(15.5f), y(12.5f), p)
+                        canvas.drawLine(x(8.5f), y(16f), x(13f), y(16f), p)
+                    }
+                    Icon.SHARE -> {
+                        canvas.drawCircle(x(18f), y(6f), s * 0.1f, p)
+                        canvas.drawCircle(x(6f), y(12f), s * 0.1f, p)
+                        canvas.drawCircle(x(18f), y(18f), s * 0.1f, p)
+                        canvas.drawLine(x(8.2f), y(10.9f), x(15.8f), y(7.1f), p)
+                        canvas.drawLine(x(8.2f), y(13.1f), x(15.8f), y(16.9f), p)
+                    }
+                    Icon.COPY -> {
+                        canvas.drawRoundRect(RectF(x(9f), y(9f), x(20f), y(20f)), s * 0.08f, s * 0.08f, p)
+                        canvas.drawRoundRect(RectF(x(4f), y(4f), x(15f), y(15f)), s * 0.08f, s * 0.08f, p)
+                    }
+                    Icon.PRINT -> {
+                        canvas.drawLine(x(7f), y(8f), x(7f), y(4f), p)
+                        canvas.drawLine(x(7f), y(4f), x(17f), y(4f), p)
+                        canvas.drawLine(x(17f), y(4f), x(17f), y(8f), p)
+                        canvas.drawRoundRect(RectF(x(4f), y(8f), x(20f), y(16f)), s * 0.08f, s * 0.08f, p)
+                        canvas.drawRoundRect(RectF(x(7f), y(14f), x(17f), y(20f)), s * 0.05f, s * 0.05f, p)
+                    }
+                    Icon.SHIELD -> {
+                        path.moveTo(x(12f), y(3f)); path.lineTo(x(20f), y(6.5f)); path.lineTo(x(19f), y(13.5f))
+                        path.quadTo(x(12f), y(21f), x(12f), y(21f))
+                        path.quadTo(x(5f), y(13.5f), x(5f), y(13.5f))
+                        path.lineTo(x(4f), y(6.5f)); path.close()
+                        canvas.drawPath(path, p)
+                    }
+                    Icon.CAMERA -> {
+                        canvas.drawRoundRect(RectF(x(3.5f), y(7f), x(20.5f), y(19f)), s * 0.1f, s * 0.1f, p)
+                        canvas.drawCircle(x(12f), y(13f), s * 0.17f, p)
+                        canvas.drawLine(x(8.5f), y(7f), x(10f), y(4.5f), p)
+                        canvas.drawLine(x(10f), y(4.5f), x(14f), y(4.5f), p)
+                        canvas.drawLine(x(14f), y(4.5f), x(15.5f), y(7f), p)
                     }
                 }
             }
