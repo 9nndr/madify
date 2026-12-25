@@ -155,15 +155,23 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v1.2.1
         run: |
           set -euo pipefail
-          NOTES="Madify 1.2.1 for Android (versionCode 121), built from source with a signed release APK."
           cp app-release.apk madify.apk
+          BT=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/* | sort -V | tail -1)
+          LINE=$("$BT/aapt2" dump badging madify.apk | head -1)
+          VC=$(printf '%s' "$LINE" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          VN=$(printf '%s' "$LINE" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          TAG="v${VN}-${VC}"
+          echo "built file: versionName=$VN versionCode=$VC tag=$TAG"
+          # A tag and its asset are permanent: a link already handed to him must keep working,
+          # and two installs must be distinguishable. Never overwrite, always a new tag.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber madify.apk
-            gh release delete-asset "$TAG" app-release.apk --repo "$GITHUB_REPOSITORY" --yes || true
-          else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Madify 1.2.1" --notes "$NOTES" madify.apk
+            echo "release $TAG already exists - refusing to overwrite a published build; bump versionCode"
+            exit 1
           fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "Madify $VN (versionCode $VC)" \
+            --notes "Madify $VN for Android, versionCode $VC, signed release build from commit ${GITHUB_SHA::7}." \
+            madify.apk
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets
