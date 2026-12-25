@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish a release"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -120,6 +125,24 @@ jobs:
             adb shell input keyevent 4
             sleep 2
 
+            echo "=== 3b. extensions sheet from the bottom bar ==="
+            adb shell input tap 460 2150
+            sleep 4
+            adb shell screencap -p /sdcard/05-extensions.png
+            adb shell input keyevent 4
+            sleep 2
+
+            echo "=== 3c. translate picker from the menu ==="
+            adb shell input tap 108 2150
+            sleep 3
+            adb shell input tap 388 1498
+            sleep 4
+            adb shell screencap -p /sdcard/06-translate.png
+            adb shell input keyevent 4
+            sleep 2
+            adb shell input keyevent 4
+            sleep 2
+
             echo "=== 4. warm VIEW intent while the app is already running ==="
             adb shell am start -W -a android.intent.action.VIEW -d "https://example.org/" -n com.madify.browser/.MainActivity
             sleep 10
@@ -133,7 +156,7 @@ jobs:
             echo "=== process ==="
             adb shell pidof com.madify.browser || echo "process not running"
 
-            for f in 00-previous 01-home 02-page 03-menu 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
+            for f in 00-previous 01-home 02-page 03-menu 05-extensions 06-translate 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -146,6 +169,7 @@ jobs:
 
   release:
     needs: [ build, emulator ]
+    if: github.event_name == 'push' || inputs.publish == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
