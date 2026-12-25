@@ -1,0 +1,36 @@
+feature,area,priority,original,clone,notes
+12 gradient themes (Api..Grafit),Appearance,must,yes,yes,Exact hex pairs ported from src/ui.rs
+Dark / Light / System / AMOLED modes,Appearance,must,yes,yes,AMOLED true black + soft light + dark
+6 procedural wallpapers (Kawah/Bara/Aurora/Batik Api/Samudra/Nebula),Appearance,must,yes,yes,Ported from src/scene.rs to Android Canvas/View
+Custom user wallpaper image,Appearance,should,yes,yes,SAF image picker saved in app files
+Living Crater dynamic sky (morning/noon/evening/night),Signature,must,yes,yes,Exact SKY palette and phase(hour) from src/scene.rs
+Living Crater lava heat reacts to memory usage,Signature,must,yes,yes,Heat 0..1 drives eruption glow & plume height
+Ember self-burning private tabs (5/10/30/60 min),Signature,must,yes,yes,Countdown timer + automatic tab close and cookie/history wipe
+Fire Meter live memory badge + one-tap sleep others,Signature,must,yes,yes,Shows app/WebView MB and suspends inactive tabs
+Memory ceiling limit auto-sleep (Off/500/800/1500 MB),Performance,must,yes,yes,Auto-sleeps inactive tabs when over limit
+Sites that never sleep (awake allowlist),Performance,should,yes,yes,Up to 100 domains including subdomains
+Session restore on restart,Performance,must,yes,yes,Persists tabs/groups/pinned state in JSON
+5 search engines (Google/DuckDuckGo/Bing/Brave/Ecosia),General,must,yes,yes,Exact URLs from src/store.rs ENGINES
+6 languages with Arabic RTL layout,General,must,yes,yes,Uses exact assets/lang.txt dictionary + hold_units RTL fix
+Customizable start page parts (clock/12h/greeting/tiles/chips),General,should,yes,yes,Bitmask HOME_DEFAULT matching src/store.rs
+Customizable toolbar buttons,General,should,yes,yes,Bitmask TOOLS_DEFAULT matching src/store.rs
+Compact mode,Appearance,could,yes,yes,Reduced toolbar/chrome height
+Tab groups (6 colors + rename + collapse),Tabs,should,yes,yes,Persisted Group model from src/store.rs
+Pinned tabs,Tabs,should,yes,yes,Kept first and protected from bulk close
+Private tabs/mode,Privacy,must,yes,yes,Separate non-persisted state without history logging
+Ad and tracker blocking,Privacy,must,yes,yes,Request interception in WebViewClient.shouldInterceptRequest
+No autoplay media toggle,Privacy,could,yes,yes,WebSettings.mediaPlaybackRequiresUserGesture
+Bookmarks with folders & reorder & search,Bookmarks,must,yes,yes,JSON store + folder filter + drag/move order
+Bookmark import/export HTML,Bookmarks,should,yes,yes,Netscape bookmark HTML format via SAF
+History grouped by date + search + clear,History,must,yes,yes,Max 5000 visits matching HISTORY_MAX
+Find in page,Browser,must,yes,yes,WebView.findAllAsync with match counter
+Page zoom controls (- / reset / +),Browser,should,yes,yes,WebSettings.textZoom inside Main Menu
+Download manager with speed/ETA/pause/resume,Downloads,must,yes,yes,Resumable HTTP Range downloader with progress notifications
+Media downloader (direct video/audio & HLS),Downloads,should,yes,yes,Intercepts .mp4/.webm/.mp3/.m3u8 URLs
+Page translation in-place (10 languages),Browser,should,yes,yes,Injected DOM translation bridge
+Multiple isolated profiles,Accounts,should,yes,yes,Per-profile JSON data directory
+First-run onboarding intro,UX,should,yes,yes,Language + theme + engine welcome screen
+Encrypted DNS (DoH) preset selector,Privacy,should,yes,partial,Presets stored + Private DNS shortcut; WebView cannot bind custom DoH socket directly
+Chrome Web Store CRX3 extensions,Extensions,could,yes,skip,Standard Android WebView lacks Chrome Extension runtime API
+Update checker with SHA-256 verification,System,could,yes,partial,GitHub release check stubbed; Play/sideload manual install on Android
+Windows Win32/GDI+ window chrome,Platform,could,yes,skip,Windows-only API; replaced by native Android UI
