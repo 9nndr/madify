@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +7,7 @@ plugins {
 
 // Release signing comes from the environment (GitHub Actions secrets); the
 // keystore itself is never committed.
-val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() && java.io.File(it).exists() }
+val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() && File(it).exists() }
 
 android {
     namespace = "com.madify.browser"
@@ -22,7 +24,7 @@ android {
     signingConfigs {
         create("release") {
             if (releaseKeystore != null) {
-                storeFile = java.io.File(releaseKeystore)
+                storeFile = File(releaseKeystore)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
