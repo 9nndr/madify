@@ -114,7 +114,7 @@ class MainActivity : AppCompatActivity() {
         }
         val homeBtn = iconButton("⌂") { showHome() }
         urlInput = EditText(this).apply {
-            singleLine = true
+            setSingleLine(true)
             imeOptions = EditorInfo.IME_ACTION_GO
             textSize = 14f
             setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -158,7 +158,7 @@ class MainActivity : AppCompatActivity() {
             setShadowLayer(8f, 0f, 2f, 0x88000000.toInt())
         }
         homeSearch = EditText(this).apply {
-            singleLine = true; imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setSingleLine(true); imeOptions = EditorInfo.IME_ACTION_SEARCH
             setTextColor(Color.WHITE); setHintTextColor(0xCCFFFFFF.toInt())
             background = GradientDrawable().apply {
                 setColor(0xB81C1828.toInt()); cornerRadius = dp(26).toFloat()
