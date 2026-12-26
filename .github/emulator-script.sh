@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Emulator walkthrough for Madify. Runs as one process (the workflow's script: block runs
+# each line separately, which breaks variables and if-blocks, so the body lives here).
+# Usage: bash .github/emulator-script.sh [previous-release-tag]
+set -x
+PREV="${1:-v1.2.1-127}"
+APK=app-release.apk
+
+dump_ui() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+}
+
+# center of the first node whose text contains $1 -> sets TX TY, returns 1 when absent
+find_text() {
+  dump_ui
+  local line b c
+  line=$(grep -m1 "text=\"[^\"]*$1" /tmp/ui.xml 2>/dev/null || true)
+  [ -n "$line" ] || return 1
+  b=$(printf '%s' "$line" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
+  c=$(printf '%s' "$b" | grep -o '[0-9]\+,[0-9]\+' | head -2 | tr '\n' ' ')
+  TX=$(printf '%s' "$c" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[1]+b[1])/2}')
+  TY=$(printf '%s' "$c" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[2]+b[2])/2}')
+  echo "found '$1' at $TX $TY"
+  return 0
+}
+
+tap_text() {
+  if find_text "$1"; then adb shell input tap "$TX" "$TY"; return 0; fi
+  echo "tap_text: '$1' not on screen"
+  return 1
+}
+
+echo "=== 0. the build he already has: $PREV ==="
+curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREV}/madify.apk"
+ls -l prev.apk
+adb install -r prev.apk || exit 1
+adb shell am start -W -n com.madify.browser/.MainActivity
+sleep 10
+adb shell screencap -p /sdcard/00-previous.png
+adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
+
+echo "=== 0b. does the installed build show an update card? ==="
+if find_text 'تحديث متاح'; then
+  echo "UPDATE CARD FOUND"
+  adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
+  adb shell input tap "$TX" "$TY"
+  sleep 12
+  adb shell screencap -p /sdcard/00b-update-tap.png
+  sleep 30
+  adb shell screencap -p /sdcard/00c-update-ready.png
+  adb shell input keyevent 4; sleep 2
+else
+  echo "NO UPDATE CARD on the installed build"
+fi
+adb logcat -d -v threadtime | grep -i madifyupdater > updater-prev.txt || true
+cat updater-prev.txt || true
+
+echo "=== 1. install the new build over it, no uninstall ==="
+adb install -r "$APK" || exit 1
+adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
+adb shell dumpsys package com.madify.browser | grep -q versionCode || exit 1
+adb shell am force-stop com.madify.browser
+
+echo "=== 1. cold launch to the home screen ==="
+adb shell am start -W -n com.madify.browser/.MainActivity
+sleep 12
+adb shell screencap -p /sdcard/01-home.png
+
+echo "=== 2. cold start with a VIEW intent ==="
+adb shell am force-stop com.madify.browser
+adb shell am start -W -a android.intent.action.VIEW -d "https://example.com/" -n com.madify.browser/.MainActivity
+sleep 18
+adb shell screencap -p /sdcard/02-page.png
+
+echo "=== 3. the menu sheet, and Settings > About ==="
+adb shell input tap 65 215
+sleep 4
+adb shell screencap -p /sdcard/03-menu.png
+if tap_text 'الإعدادات'; then
+  sleep 5
+  adb shell screencap -p /sdcard/13a-settings.png
+  found=0
+  for i in 1 2 3 4; do
+    if find_text 'حول'; then found=1; break; fi
+    if find_text 'المظهر'; then adb shell input swipe 950 "$TY" 150 "$TY" 400; sleep 2; else break; fi
+  done
+  if [ "$found" = "1" ]; then
+    adb shell input tap "$TX" "$TY"
+    sleep 4
+    adb shell screencap -p /sdcard/13-about.png
+    # scroll the About body a little, in case the version card sits below the fold
+    adb shell input swipe 540 1500 540 900 400; sleep 2
+    adb shell screencap -p /sdcard/14-about-scrolled.png
+  else
+    echo "ABOUT TAB NOT REACHED"
+  fi
+  adb shell input keyevent 4; sleep 2
+fi
+adb shell input keyevent 4; sleep 2
+
+echo "=== 3b. extensions sheet from the bottom bar ==="
+adb shell input tap 460 2150
+sleep 4
+adb shell screencap -p /sdcard/05-extensions.png
+adb shell input keyevent 4
+sleep 2
+
+echo "=== 3d. Pro Toolbox from the bottom bar ==="
+adb shell input tap 460 2150
+sleep 4
+adb shell screencap -p /sdcard/07-protoolbox.png
+adb shell input keyevent 4
+sleep 2
+
+echo "=== 3e. Media Hub from the bottom bar ==="
+adb shell input tap 632 2150
+sleep 4
+adb shell screencap -p /sdcard/08-mediahub.png
+adb shell input keyevent 4
+sleep 2
+
+echo "=== 4. warm VIEW intent while the app is already running ==="
+adb shell am start -W -a android.intent.action.VIEW -d "https://example.org/" -n com.madify.browser/.MainActivity
+sleep 10
+adb shell screencap -p /sdcard/04-warm-intent.png
+
+echo "=== state ==="
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -3
+adb logcat -d -v threadtime > logcat.txt
+echo "=== crash markers ==="
+if grep -E "FATAL EXCEPTION|ANR in com.madify" logcat.txt; then echo "CRASH OR ANR PRESENT"; else echo "none"; fi
+echo "=== process ==="
+adb shell pidof com.madify.browser || echo "process not running"
+
+for f in 00-previous 00b-update-tap 00c-update-ready 01-home 02-page 03-menu 13a-settings 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
+  adb pull /sdcard/$f.png $f.png || true
+done
+ls -l *.png || true
+echo "=== done ==="
