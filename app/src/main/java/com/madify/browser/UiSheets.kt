@@ -670,7 +670,7 @@ class UiSheets(
                     addView(iconView(VectorIcons.Icon.SEND, Color.WHITE, 15), FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER))
                 }
                 contact.addView(badge, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(10) })
-                contact.addView(label("Telegram", 13f, p.text, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                contact.addView(label("Telegram", 13f, p.text, true).apply { textAlignment = View.TEXT_ALIGNMENT_VIEW_START }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
                 idCard.addView(contact, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
                 box.addView(idCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
 
@@ -685,8 +685,8 @@ class UiSheets(
                     row.addView(value, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                     return row
                 }
-                val curVal = label("$curName · $curCode", 12.5f, p.text, true)
-                val latVal = label(known?.let { "${it.versionName} · ${it.versionCode}" } ?: "—", 12.5f, p.text, true)
+                val curVal = label("\u200E$curName · $curCode\u200E", 12.5f, p.text, true)
+                val latVal = label(known?.let { "\u200E${it.versionName} · ${it.versionCode}\u200E" } ?: "—", 12.5f, p.text, true)
                 val vers = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; background = cardBg(p.card, p.border, 16) }
                 vers.addView(versionCard(curVal, if (rtl()) "الإصدار الحالي" else "Installed"))
                 vers.addView(View(activity).apply { setBackgroundColor(p.border) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
@@ -708,14 +708,14 @@ class UiSheets(
                     checkUpdateNow { r ->
                         activity.runOnUiThread {
                             if (r != null) {
-                                latVal.text = "${r.versionName} · ${r.versionCode}"
+                                latVal.text = "\u200E${r.versionName} · ${r.versionCode}\u200E"
                                 status.setTextColor(t.start)
                                 status.text = if (rtl()) "يوجد إصدار أحدث" else "A newer build is out"
                                 nowBtn.visibility = View.VISIBLE
                                 nowBtn.setOnClickListener { dialog.dismiss(); startUpdate(r) }
                             } else {
                                 val k = knownRelease()
-                                latVal.text = k?.let { "${it.versionName} · ${it.versionCode}" } ?: "$curName · $curCode"
+                                latVal.text = k?.let { "\u200E${it.versionName} · ${it.versionCode}\u200E" } ?: "\u200E$curName · $curCode\u200E"
                                 status.setTextColor(p.dim)
                                 status.text = if (rtl()) "أنت على آخر إصدار" else "You are up to date"
                                 nowBtn.visibility = View.GONE

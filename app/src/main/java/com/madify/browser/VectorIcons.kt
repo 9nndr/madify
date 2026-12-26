@@ -52,7 +52,8 @@ object VectorIcons {
                     Icon.SEND -> {
                         path.moveTo(x(21f), y(3.5f)); path.lineTo(x(3.5f), y(10.5f)); path.lineTo(x(10.5f), y(13.5f))
                         path.lineTo(x(13.5f), y(20.5f)); path.close()
-                        path.moveTo(x(10.5f), y(13.5f)); path.lineTo(x(21f), y(3.5f))
+                        canvas.drawPath(path, p)
+                        canvas.drawLine(x(10.5f), y(13.5f), x(21f), y(3.5f), p)
                     }
 
                     Icon.HOME -> {
