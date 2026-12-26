@@ -57,6 +57,8 @@ echo "=== 0. the build he already has: $PREV ==="
 curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREV}/madify.apk"
 ls -l prev.apk
 adb install -r prev.apk || exit 1
+# grant before the process exists: changing this appop kills a running app
+adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 adb shell am start -W -n com.madify.browser/.MainActivity
 sleep 12
 ensure_foreground || true
@@ -64,7 +66,6 @@ adb shell screencap -p /sdcard/00-previous.png
 adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
 
 echo "=== 0b. does the installed build show an update card? ==="
-adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 if find_text 'تحديث متاح'; then
   echo "UPDATE CARD FOUND"
   ensure_foreground || true
@@ -104,6 +105,15 @@ else
   sleep 20
   adb shell screencap -p /sdcard/00c-update-ready.png
   adb shell dumpsys window | grep -E "mCurrentFocus" || true
+  if find_text '=Update' || find_text '=Install'; then
+    echo "the system installer is up - pressing its button"
+    adb shell input tap "$TX" "$TY"
+    sleep 15
+    adb shell screencap -p /sdcard/00d-installed.png
+    adb shell dumpsys package com.madify.browser | grep -m2 versionCode || true
+  else
+    echo "no system installer on screen"
+  fi
   adb shell input keyevent 4; sleep 2
 fi
 adb logcat -d -v threadtime | grep -i madifyupdater > updater-prev.txt || true
@@ -111,6 +121,7 @@ cat updater-prev.txt || true
 
 echo "=== 1. install the new build over it, no uninstall ==="
 adb install -r "$APK" || exit 1
+adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
 adb shell dumpsys package com.madify.browser | grep -q versionCode || exit 1
 adb shell am force-stop com.madify.browser
@@ -206,7 +217,7 @@ echo "=== process ==="
 adb shell pidof com.madify.browser || echo "process not running"
 
 cp /tmp/ui.xml ui.xml 2>/dev/null || true
-for f in 00-previous tap-trace.txt 00b-update-tap-1 00b-update-tap-2 00b-update-tap-3 00b-update-tap-4 00b-update-tap-5 00b-update-tap-6 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
+for f in 00-previous tap-trace.txt 00b-update-tap-1 00b-update-tap-2 00b-update-tap-3 00b-update-tap-4 00b-update-tap-5 00b-update-tap-6 00c-update-ready 00d-installed 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
   adb pull /sdcard/$f.png $f.png || true
 done
 ls -l *.png || true
