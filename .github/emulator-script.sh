@@ -29,6 +29,18 @@ tap_text() {
   return 1
 }
 
+echo "=== 0a. wait for the system to settle ==="
+adb wait-for-device
+for i in $(seq 1 30); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+adb shell input keyevent 82 >/dev/null 2>&1 || true
+sleep 10
+adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
+adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
+
 echo "=== 0. the build he already has: $PREV ==="
 curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREV}/madify.apk"
 ls -l prev.apk
@@ -42,8 +54,21 @@ echo "=== 0b. does the installed build show an update card? ==="
 adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 if find_text 'تحديث متاح'; then
   echo "UPDATE CARD FOUND"
-  adb shell input tap "$TX" "$TY"
-  sleep 12
+  if find_text '=تحديث'; then
+    echo "tapping the card's button"
+    adb shell input tap "$TX" "$TY"
+  else
+    echo "card button not found, tapping the card body"
+    find_text 'تحديث متاح' && adb shell input tap "$TX" "$TY"
+  fi
+  sleep 8
+  if ! adb shell dumpsys activity activities | grep -q "ResumedActivity.*madify"; then
+    echo "the app lost the foreground after the tap - relaunching and retrying once"
+    adb shell am start -W -n com.madify.browser/.MainActivity
+    sleep 10
+    if find_text 'تحديث متاح' && find_text '=تحديث'; then adb shell input tap "$TX" "$TY"; fi
+    sleep 8
+  fi
   adb shell screencap -p /sdcard/00b-update-tap.png
   sleep 30
   adb shell screencap -p /sdcard/00c-update-ready.png
@@ -94,13 +119,21 @@ if true; then
     if find_text 'المظهر'; then adb shell input swipe 150 "$TY" 950 "$TY" 400; sleep 2; else break; fi
   done
   if [ "$found" = "0" ]; then
-    # last resort: the chip row is the horizontal scroll view just under the sheet header
-    for i in 1 2 3 4; do
-      adb shell input swipe 150 1000 950 1000 400; sleep 2
-      if find_text 'حول'; then found=1; break; fi
-    done
+    # The accessibility dump is unreliable here (the app keeps the UI busy with its clock), so
+    # fall back to the geometry of the chip row: swipe it fully in RTL, then tap the last chip,
+    # which ends up at the left edge of the row.
+    for i in 1 2 3; do adb shell input swipe 150 988 950 988 400; sleep 1; done
+    adb shell screencap -p /sdcard/13b-tabs.png
+    adb shell input tap 60 988
+    sleep 4
+    adb shell screencap -p /sdcard/13-about.png
+    found=2
   fi
-  if [ "$found" = "1" ]; then
+  if [ "$found" = "2" ]; then
+    echo "ABOUT TAB TAPPED BY POSITION"
+    adb shell input swipe 540 1500 540 900 400; sleep 2
+    adb shell screencap -p /sdcard/14-about-scrolled.png
+  elif [ "$found" = "1" ]; then
     adb shell input tap "$TX" "$TY"
     sleep 4
     adb shell screencap -p /sdcard/13-about.png
@@ -149,7 +182,7 @@ echo "=== process ==="
 adb shell pidof com.madify.browser || echo "process not running"
 
 cp /tmp/ui.xml ui.xml 2>/dev/null || true
-for f in 00-previous 00b-update-tap 00c-update-ready 01-home 02-page 03-menu 13a-settings 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
+for f in 00-previous 00b-update-tap 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
   adb pull /sdcard/$f.png $f.png || true
 done
 ls -l *.png || true
