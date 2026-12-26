@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- The updater downloads into cacheDir/updates and shares only that folder. -->
+    <cache-path name="updates" path="updates/" />
+</paths>

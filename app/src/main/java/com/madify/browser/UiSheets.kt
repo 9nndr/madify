@@ -64,7 +64,8 @@ class UiSheets(
     private val getCurrentZoom: () -> Int,
     private val getDetectedMedia: () -> List<String>,
     private val getUsedMb: () -> Long,
-    private val getFreeRamMb: () -> Long
+    private val getFreeRamMb: () -> Long,
+    private val onCheckUpdate: () -> Unit = {}
 ) {
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
     private fun pal(): Palette = ThemeRegistry.palette(activity, store.settings.mode, store.settings.accent)
@@ -489,6 +490,7 @@ class UiSheets(
     }
 
     fun showSettings(initialSection: Int = 0) {
+        onCheckUpdate()
         val (dialog, root) = newSheet()
         val p = pal()
         val sectionKeys = listOf("Tampilan", "Khas Madify", "Performa", "Privasi", "Umum", "Akun", "DNS", "Tentang")

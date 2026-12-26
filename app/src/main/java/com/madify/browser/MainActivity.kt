@@ -41,6 +41,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pro: ProFeatures
     private lateinit var sheets: UiSheets
     private lateinit var proSheets: ProSheets
+    private lateinit var updater: Updater
+    private lateinit var updateBanner: UpdateBanner
     private lateinit var webSplitContainer: LinearLayout
     private var secondWebView: WebView? = null
     private var autoScrollSpeed = 0
@@ -183,13 +185,35 @@ class MainActivity : AppCompatActivity() {
             getCurrentZoom = { activeTab().zoom },
             getDetectedMedia = { detectedMedia.toList() },
             getUsedMb = { currentUsedMb() },
-            getFreeRamMb = { freeRamMb() }
+            getFreeRamMb = { freeRamMb() },
+            onCheckUpdate = { checkForUpdate() }
         )
 
         buildUi()
         applyThemeAndDirection()
+
+        // In-app updater: a non-blocking strip, checked once per launch and when settings opens.
+        updater = Updater(this)
+        updateBanner = UpdateBanner(this, updater) {
+            ThemeRegistry.palette(this, store.settings.mode, store.settings.accent)
+        }
+        rootLayout.addView(updateBanner, 2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        checkForUpdate()
         intent?.dataString?.let { openUrl(it) } ?: showHome()
         handler.post(tickRunnable)
+    }
+
+    /** Throttled inside Updater: one check per launch, then at most once every few hours. */
+    private fun checkForUpdate() {
+        if (!::updater.isInitialized) return
+        updater.check { r ->
+            if (r != null) runOnUiThread { if (!isFinishing && !isDestroyed) updateBanner.showRelease(r) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        checkForUpdate()
     }
 
     override fun onDestroy() {
