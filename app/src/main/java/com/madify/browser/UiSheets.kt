@@ -509,6 +509,7 @@ class UiSheets(
         val (dialog, root) = newSheet()
         val p = pal()
         val sectionKeys = listOf("Tampilan", "Khas Madify", "Performa", "Privasi", "Umum", "Akun", "DNS", "Tentang")
+        val sectionLabels = if (rtl()) listOf("المظهر", "خاص ماديفاي", "الأداء", "الخصوصية", "عام", "الحساب", "DNS", "حول") else sectionKeys
         var current = initialSection.coerceIn(0, sectionKeys.lastIndex)
 
         root.addView(sheetHeader(VectorIcons.Icon.SETTINGS, LangManager.tr("Pengaturan"), p.accent),
@@ -520,7 +521,7 @@ class UiSheets(
         fun renderTabs() {
             tabRow.removeAllViews()
             sectionKeys.forEachIndexed { idx, key ->
-                tabRow.addView(chip(LangManager.tr(key), idx == current) {
+                tabRow.addView(chip(sectionLabels[idx], idx == current) {
                     current = idx; renderTabs(); renderBody(bodyContainer, current, dialog)
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
             }

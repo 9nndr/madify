@@ -11,16 +11,13 @@ dump_ui() {
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
 }
 
-# center of the first node whose text contains $1 -> sets TX TY, returns 1 when absent
+# centre of the first node whose text contains $1 -> sets TX TY, returns 1 when absent
+# (uiautomator writes the whole tree as ONE line, so this parses the XML instead of grepping it)
 find_text() {
   dump_ui
-  local line b c
-  line=$(grep -m1 "text=\"[^\"]*$1" /tmp/ui.xml 2>/dev/null || true)
-  [ -n "$line" ] || return 1
-  b=$(printf '%s' "$line" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
-  c=$(printf '%s' "$b" | grep -o '[0-9]\+,[0-9]\+' | head -2 | tr '\n' ' ')
-  TX=$(printf '%s' "$c" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[1]+b[1])/2}')
-  TY=$(printf '%s' "$c" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[2]+b[2])/2}')
+  local out
+  out=$(python3 .github/find-node.py "$1" /tmp/ui.xml) || return 1
+  TX=${out% *}; TY=${out#* }
   echo "found '$1' at $TX $TY"
   return 0
 }
@@ -85,6 +82,13 @@ if tap_text 'الإعدادات'; then
     if find_text 'حول'; then found=1; break; fi
     if find_text 'المظهر'; then adb shell input swipe 950 "$TY" 150 "$TY" 400; sleep 2; else break; fi
   done
+  if [ "$found" = "0" ]; then
+    # last resort: the chip row is the horizontal scroll view just under the sheet header
+    for i in 1 2 3 4; do
+      adb shell input swipe 950 1040 150 1040 400; sleep 2
+      if find_text 'حول'; then found=1; break; fi
+    done
+  fi
   if [ "$found" = "1" ]; then
     adb shell input tap "$TX" "$TY"
     sleep 4
