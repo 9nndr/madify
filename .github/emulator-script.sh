@@ -91,12 +91,12 @@ if true; then
   found=0
   for i in 1 2 3 4; do
     if find_text 'حول'; then found=1; break; fi
-    if find_text 'المظهر'; then adb shell input swipe 950 "$TY" 150 "$TY" 400; sleep 2; else break; fi
+    if find_text 'المظهر'; then adb shell input swipe 150 "$TY" 950 "$TY" 400; sleep 2; else break; fi
   done
   if [ "$found" = "0" ]; then
     # last resort: the chip row is the horizontal scroll view just under the sheet header
     for i in 1 2 3 4; do
-      adb shell input swipe 950 1040 150 1040 400; sleep 2
+      adb shell input swipe 150 1000 950 1000 400; sleep 2
       if find_text 'حول'; then found=1; break; fi
     done
   fi

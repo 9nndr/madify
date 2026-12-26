@@ -3,6 +3,8 @@ name: Build Madify Android APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - version.json
   workflow_dispatch:
     inputs:
       publish:
@@ -111,6 +113,8 @@ jobs:
     if: github.event_name == 'push' || inputs.publish == true
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           name: madify-release
@@ -138,3 +142,14 @@ jobs:
             --notes "Madify $VN for Android, versionCode $VC, signed release build from commit ${GITHUB_SHA::7}." \
             madify.apk
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets
+          # version.json is what the app actually reads: raw.githubusercontent.com has no
+          # per-address API quota, unlike api.github.com, which a phone shares with a carrier NAT.
+          SIZE=$(stat -c%s madify.apk)
+          printf '{"versionCode":%s,"versionName":"%s","sizeBytes":%s,"apkUrl":"https://github.com/%s/releases/download/%s/madify.apk","pageUrl":"https://github.com/%s/releases/tag/%s"}\n' \
+            "$VC" "$VN" "$SIZE" "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_REPOSITORY" "$TAG" > version.json
+          cat version.json
+          git config user.name "madify-release"
+          git config user.email "release@madify.local"
+          git add version.json
+          git commit -m "version.json: $VN ($VC)" || true
+          git push origin HEAD:main || echo "version.json push skipped"

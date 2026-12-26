@@ -16,7 +16,7 @@ android {
         applicationId = "com.madify.browser"
         minSdk = 24
         targetSdk = 35
-        versionCode = 130
+        versionCode = 131
         versionName = "1.2.1"
     }
 

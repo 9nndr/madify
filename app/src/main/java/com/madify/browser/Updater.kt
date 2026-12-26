@@ -67,7 +67,10 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
         private const val PREFS = "madify_updater"
         private const val KEY_LAST_CHECK = "last_check_ms"
         private const val KEY_CACHED = "cached_release"
+        private const val KEY_LAST_FAIL = "last_fail_ms"
         private const val CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L
+        /** After a failed check, retry soon instead of staying dark for six hours. */
+        private const val FAIL_INTERVAL_MS = 30L * 60L * 1000L
         private const val CONNECT_TIMEOUT_MS = 8000
         private const val READ_TIMEOUT_MS = 12000
         private val io = Executors.newSingleThreadExecutor()
@@ -100,7 +103,8 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
      */
     fun check(force: Boolean = false, onResult: (UpdateRelease?) -> Unit) {
         val now = System.currentTimeMillis()
-        val last = prefs.getLong(KEY_LAST_CHECK, 0L)
+        val lastOk = prefs.getLong(KEY_LAST_CHECK, 0L)
+        val lastFail = prefs.getLong(KEY_LAST_FAIL, 0L)
         val cached = UpdateRelease.fromJson(prefs.getString(KEY_CACHED, null))
 
         if (!force) {
@@ -109,19 +113,55 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
                 return
             }
             checkedThisLaunch = true
-            if (now - last in 0 until CHECK_INTERVAL_MS) {
+            // A failure only buys half an hour of silence; a success buys the full interval.
+            val wait = if (lastFail > lastOk) FAIL_INTERVAL_MS else CHECK_INTERVAL_MS
+            val last = maxOf(lastOk, lastFail)
+            if (now - last in 0 until wait) {
                 onResult(newer(cached))
                 return
             }
         }
 
         io.execute {
-            val fresh = fetchLatest()
-            prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
-            if (fresh != null) prefs.edit().putString(KEY_CACHED, fresh.toJson()).apply()
+            val fresh = fetchFromRaw() ?: fetchLatest()
+            if (fresh != null) {
+                prefs.edit().putString(KEY_CACHED, fresh.toJson()).putLong(KEY_LAST_CHECK, now).apply()
+            } else {
+                prefs.edit().putLong(KEY_LAST_FAIL, now).apply()
+            }
             onResult(newer(fresh ?: cached))
         }
     }
+
+    /**
+     * The preferred source: a small version.json in the repo, served by raw.githubusercontent.com.
+     * The GitHub API allows 60 unauthenticated calls an hour per address, and a phone shares its
+     * address with everyone else behind the same carrier NAT, so the API is only the fallback.
+     */
+    private fun fetchFromRaw(): UpdateRelease? = runCatching {
+        val url = "https://raw.githubusercontent.com/$repo/main/version.json?t=${System.currentTimeMillis() / 60000}"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("User-Agent", "Madify-Android-Updater")
+            setRequestProperty("Cache-Control", "no-cache")
+            instanceFollowRedirects = true
+        }
+        try {
+            val code = conn.responseCode
+            android.util.Log.d("MadifyUpdater", "GET version.json -> HTTP $code")
+            if (code != 200) return@runCatching null
+            val o = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val vc = o.optInt("versionCode", 0)
+            val apkUrl = o.optString("apkUrl", "")
+            if (vc <= 0 || apkUrl.isBlank()) return@runCatching null
+            android.util.Log.d("MadifyUpdater", "version.json says versionCode=$vc apk=$apkUrl")
+            UpdateRelease(vc, o.optString("versionName", ""), o.optLong("sizeBytes", 0L), apkUrl, o.optString("pageUrl", ""))
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
 
     private fun newer(r: UpdateRelease?): UpdateRelease? {
         val installed = installedVersionCode()
