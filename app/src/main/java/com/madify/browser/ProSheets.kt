@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.*
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.io.File
 
@@ -56,10 +57,21 @@ class ProSheets(
                 cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f)
             }
         }
-        r.addView(View(activity).apply {
+        val headRow = FrameLayout(activity)
+        headRow.addView(View(activity).apply {
             background = GradientDrawable().apply { setColor(p.border); cornerRadius = dp(3).toFloat() }
-        }, LinearLayout.LayoutParams(dp(40), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
+        }, FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER))
+        headRow.addView(ImageView(activity).apply {
+            setImageDrawable(VectorIcons.drawable(activity, VectorIcons.Icon.CLOSE, p.dim, 16))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener { d.dismiss() }
+        }, FrameLayout.LayoutParams(dp(34), dp(30), Gravity.END or Gravity.CENTER_VERTICAL))
+        r.addView(headRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)).apply { bottomMargin = dp(8) })
         d.setContentView(r)
+        d.behavior.isDraggable = false
+        d.behavior.skipCollapsed = true
+        d.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         return d to r
     }
 
@@ -128,7 +140,7 @@ class ProSheets(
                         imgs.forEach { im ->
                             MediaSniffer.saveImageBestQuality(activity, im.url, ImageSaveFormat.ORIGINAL) { ok, _ ->
                                 if (ok) saved++
-                                if (saved == imgs.size || saved % 3 == 0) activity.runOnUiThread { onToast("✓ $saved/${imgs.size}") }
+                                if (saved == imgs.size || saved % 3 == 0) activity.runOnUiThread { onToast("$saved/${imgs.size}") }
                             }
                         }
                         onToast(if (rtl()) "جاري حفظ ${imgs.size} صورة بأعلى جودة..." else "Saving ${imgs.size} HD images...")
@@ -136,11 +148,11 @@ class ProSheets(
                 }
             }
             items.forEach { item ->
-                val kindBadge = when (item.kind) {
-                    MediaKind.VIDEO -> "🎬"
-                    MediaKind.AUDIO -> "🎵"
-                    MediaKind.IMAGE -> "🖼"
-                    MediaKind.DOC -> "📄"
+                val kindIcon = when (item.kind) {
+                    MediaKind.VIDEO -> VectorIcons.Icon.MEDIA
+                    MediaKind.AUDIO -> VectorIcons.Icon.PLAY
+                    MediaKind.IMAGE -> VectorIcons.Icon.IMAGE
+                    MediaKind.DOC -> VectorIcons.Icon.BOOK
                 }
                 val row = LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -148,7 +160,10 @@ class ProSheets(
                     background = cardBg(p.card, p.border, 12)
                     setOnClickListener { showQualityPicker(item) }
                 }
-                row.addView(lbl(kindBadge, 18f), LinearLayout.LayoutParams(dp(30), ViewGroup.LayoutParams.WRAP_CONTENT))
+                row.addView(ImageView(activity).apply {
+                    setImageDrawable(VectorIcons.drawable(activity, kindIcon, p.accent, 18))
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginEnd = dp(6) })
                 val info = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
                 info.addView(lbl(item.label.ifBlank { item.url }, 13f, p.text, true).apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END })
                 info.addView(lbl("${item.kind.name} · ${item.sizeInfo} · ${BrowserStore.hostOf(item.url)}", 10.5f, p.dim).apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(2), 0, 0) })
@@ -218,13 +233,13 @@ class ProSheets(
                                     else -> ImageSaveFormat.ORIGINAL
                                 }
                                 MediaSniffer.saveImageBestQuality(activity, v.url, fmt) { ok, msg ->
-                                    activity.runOnUiThread { onToast(if (ok) "✓ Saved HD: $msg" else "Error: $msg") }
+                                    activity.runOnUiThread { onToast(if (ok) "Saved HD: $msg" else "Error: $msg") }
                                 }
                             } else {
                                 val ext = v.formatHint
                                 val fname = "${item.label.take(24).replace(Regex("[^a-zA-Z0-9_-]"), "_")}_${System.currentTimeMillis()}.$ext"
                                 downloader.start(v.url, fname)
-                                onToast("↓ $fname")
+                                onToast(fname)
                                 onShowDownloads()
                             }
                         }
@@ -247,36 +262,36 @@ class ProSheets(
         val p = pal()
         root.addView(lbl(if (rtl()) "صندوق الأدوات الاحترافي (22+ ميزة)" else "Madify Pro Toolbox (22+ Features)", 18f, p.text, true).apply { setPadding(0, 0, 0, dp(10)) })
 
-        val tools: List<Pair<String, () -> Unit>> = listOf(
-            (if (rtl()) "🎬 مركز الوسائط والجودات" else "🎬 Media Hub (Multi-Quality)") to { d.dismiss(); showMediaHub() },
-            (if (rtl()) "🖼 حفظ كل الصور عالية الدقة" else "🖼 Batch Save HD Images") to { d.dismiss(); showMediaHub() },
-            (if (rtl()) "📚 قائمة القراءة (حفظ للاحقاً)" else "📚 Reading List") to { d.dismiss(); showReadingList() },
-            (if (rtl()) "📝 حفظ هذه الصفحة لقائمة القراءة" else "📝 Save to Reading List") to { pro.saveReadingItem(getUrl(), getTitle()); onToast("✓ Saved"); d.dismiss() },
-            (if (rtl()) "🗒 ملاحظات سريعة" else "🗒 Quick Notes") to { d.dismiss(); showNotesSheet() },
-            (if (rtl()) "📜 تمرير تلقائي: بطيء" else "📜 Auto-Scroll: Slow") to { onToggleAutoScroll(1); d.dismiss() },
-            (if (rtl()) "📜 تمرير تلقائي: سريع" else "📜 Auto-Scroll: Fast") to { onToggleAutoScroll(3); d.dismiss() },
-            (if (rtl()) "⏹ إيقاف التمرير التلقائي" else "⏹ Stop Auto-Scroll") to { onToggleAutoScroll(0); d.dismiss() },
-            (if (rtl()) "⬆ القفز لأعلى الصفحة" else "⬆ Jump to Top") to { getWebView().evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'});", null); d.dismiss() },
-            (if (rtl()) "⬇ القفز لأسفل الصفحة" else "⬇ Jump to Bottom") to { getWebView().evaluateJavascript("window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});", null); d.dismiss() },
-            (if (rtl()) "🔗 تنظيف ونسخ الرابط (بلا تتبع)" else "🔗 Copy Clean URL (No Trackers)") to { copyText(ProFeatures.cleanUrl(getUrl()), if (rtl()) "تم نسخ الرابط النظيف" else "Clean URL copied"); d.dismiss() },
-            (if (rtl()) "📊 إحصاءات الصفحة (كلمات/وقت)" else "📊 Page Stats (Words/Read Time)") to { d.dismiss(); showPageStats() },
-            (if (rtl()) "🎨 استخراج ألوان الصفحة" else "🎨 Page Color Palette") to { d.dismiss(); showColorPalette() },
-            (if (rtl()) "🔎 استخراج جميع روابط الصفحة" else "🔎 Extract All Links") to { d.dismiss(); showExtractedLinks() },
-            (if (rtl()) "💻 عرض كود المصدر (HTML)" else "💻 View Page Source") to { d.dismiss(); showPageSource() },
-            (if (rtl()) "🛠 سجل Console للمطورين" else "🛠 Mini DevTools Console") to { d.dismiss(); showConsoleLogs() },
-            (if (rtl()) "🔁 تحديث تلقائي كل 30 ثانية" else "🔁 Auto-Refresh (30s)") to { onSetAutoRefresh(30); d.dismiss() },
-            (if (rtl()) "⏹ إيقاف التحديث التلقائي" else "⏹ Stop Auto-Refresh") to { onSetAutoRefresh(0); d.dismiss() },
-            (if (rtl()) "🪟 وضع الشاشة المنقسمة" else "🪟 Split-Screen View") to { onToggleSplitScreen(); d.dismiss() },
-            (if (rtl()) "◐ وضع التركيز (أبيض وأسود)" else "◐ Focus Grayscale Mode") to { onToggleGrayscale(); d.dismiss() },
-            (if (rtl()) "Aa خط مريح لضعف القراءة" else "Aa Dyslexia-Friendly Font") to { onToggleDyslexia(); d.dismiss() },
-            (if (rtl()) "🛡 استثناء هذا الموقع من الحظر" else "🛡 Whitelist Site (Adblock)") to {
+        val tools: List<Triple<VectorIcons.Icon, String, () -> Unit>> = listOf(
+            Triple(VectorIcons.Icon.MEDIA, if (rtl()) "مركز الوسائط" else "Media Hub", { d.dismiss(); showMediaHub() }),
+            Triple(VectorIcons.Icon.IMAGE, if (rtl()) "حفظ الصور HD" else "Save HD Images", { d.dismiss(); showMediaHub() }),
+            Triple(VectorIcons.Icon.LIST, if (rtl()) "قائمة القراءة" else "Reading List", { d.dismiss(); showReadingList() }),
+            Triple(VectorIcons.Icon.PIN, if (rtl()) "حفظ للقراءة" else "Save to Read", { pro.saveReadingItem(getUrl(), getTitle()); onToast(if (rtl()) "تم الحفظ" else "Saved"); d.dismiss() }),
+            Triple(VectorIcons.Icon.EDIT, if (rtl()) "ملاحظات سريعة" else "Quick Notes", { d.dismiss(); showNotesSheet() }),
+            Triple(VectorIcons.Icon.PLAY, if (rtl()) "تمرير: بطيء" else "Scroll: Slow", { onToggleAutoScroll(1); d.dismiss() }),
+            Triple(VectorIcons.Icon.PLAY, if (rtl()) "تمرير: سريع" else "Scroll: Fast", { onToggleAutoScroll(3); d.dismiss() }),
+            Triple(VectorIcons.Icon.PAUSE, if (rtl()) "إيقاف التمرير" else "Stop Scrolling", { onToggleAutoScroll(0); d.dismiss() }),
+            Triple(VectorIcons.Icon.UP, if (rtl()) "أعلى الصفحة" else "Jump to Top", { getWebView().evaluateJavascript("window.scrollTo({top:0,behavior:'smooth'});", null); d.dismiss() }),
+            Triple(VectorIcons.Icon.DOWN, if (rtl()) "أسفل الصفحة" else "Jump to Bottom", { getWebView().evaluateJavascript("window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});", null); d.dismiss() }),
+            Triple(VectorIcons.Icon.LINK, if (rtl()) "نسخ الرابط النظيف" else "Copy Clean URL", { copyText(ProFeatures.cleanUrl(getUrl()), if (rtl()) "تم نسخ الرابط النظيف" else "Clean URL copied"); d.dismiss() }),
+            Triple(VectorIcons.Icon.CHART, if (rtl()) "إحصاءات الصفحة" else "Page Stats", { d.dismiss(); showPageStats() }),
+            Triple(VectorIcons.Icon.PALETTE, if (rtl()) "ألوان الصفحة" else "Page Colours", { d.dismiss(); showColorPalette() }),
+            Triple(VectorIcons.Icon.LIST, if (rtl()) "استخراج الروابط" else "Extract Links", { d.dismiss(); showExtractedLinks() }),
+            Triple(VectorIcons.Icon.CODE, if (rtl()) "كود المصدر" else "Page Source", { d.dismiss(); showPageSource() }),
+            Triple(VectorIcons.Icon.TERMINAL, if (rtl()) "سجل الكونسول" else "Console Log", { d.dismiss(); showConsoleLogs() }),
+            Triple(VectorIcons.Icon.REFRESH, if (rtl()) "تحديث كل 30ث" else "Auto-Refresh 30s", { onSetAutoRefresh(30); d.dismiss() }),
+            Triple(VectorIcons.Icon.PAUSE, if (rtl()) "إيقاف التحديث" else "Stop Refresh", { onSetAutoRefresh(0); d.dismiss() }),
+            Triple(VectorIcons.Icon.SPLIT, if (rtl()) "شاشة منقسمة" else "Split Screen", { onToggleSplitScreen(); d.dismiss() }),
+            Triple(VectorIcons.Icon.CONTRAST, if (rtl()) "وضع التركيز" else "Focus Mode", { onToggleGrayscale(); d.dismiss() }),
+            Triple(VectorIcons.Icon.FONT, if (rtl()) "خط مريح" else "Reader Font", { onToggleDyslexia(); d.dismiss() }),
+            Triple(VectorIcons.Icon.SHIELD, if (rtl()) "استثناء الموقع" else "Whitelist Site", {
                 val added = pro.toggleTrustedHost(getUrl())
                 onToast(if (added) "Whitelisted" else "Removed from whitelist")
                 d.dismiss()
-            },
-            (if (rtl()) "🔐 مولّد كلمات مرور قوية" else "🔐 Strong Password Generator") to { d.dismiss(); showPasswordGen() },
-            (if (rtl()) "🧮 حاسبة سريعة" else "🧮 Quick Calculator") to { d.dismiss(); showQuickCalc() },
-            (if (rtl()) "💾 تصدير الإشارات إلى HTML" else "💾 Export Bookmarks HTML") to {
+            }),
+            Triple(VectorIcons.Icon.LOCK, if (rtl()) "كلمة مرور قوية" else "Password Gen", { d.dismiss(); showPasswordGen() }),
+            Triple(VectorIcons.Icon.CALC, if (rtl()) "حاسبة سريعة" else "Quick Calculator", { d.dismiss(); showQuickCalc() }),
+            Triple(VectorIcons.Icon.DOWNLOAD, if (rtl()) "تصدير الإشارات" else "Export Bookmarks", {
                 runCatching {
                     val dir = activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: activity.filesDir
                     val f = File(dir, "madify_bookmarks.html")
@@ -284,27 +299,38 @@ class ProSheets(
                     onToast("Exported: ${f.name}")
                 }
                 d.dismiss()
-            }
+            })
         )
 
         val scroll = ScrollView(activity)
         val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         tools.chunked(2).forEach { pair ->
-            val r = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEach { (title, act) ->
-                val b = TextView(activity).apply {
-                    text = title; textSize = 11.5f; setTextColor(p.text); gravity = Gravity.CENTER
-                    setPadding(dp(8), dp(12), dp(8), dp(12))
+            val r = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            pair.forEach { (icon, title, act) ->
+                val tile = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    setPadding(dp(6), dp(10), dp(6), dp(10))
                     background = cardBg(p.card, p.border, 12)
                     setOnClickListener { act() }
+                    addView(ImageView(activity).apply {
+                        setImageDrawable(VectorIcons.drawable(activity, icon, p.accent, 20))
+                        scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(7) })
+                    addView(lbl(title, 11f, p.text, false).apply {
+                        setSingleLine(true)
+                        ellipsize = TextUtils.TruncateAt.END
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
                 }
-                r.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(3); marginEnd = dp(3); bottomMargin = dp(6) })
+                r.addView(tile, LinearLayout.LayoutParams(0, dp(74), 1f).apply { marginStart = dp(3); marginEnd = dp(3); bottomMargin = dp(6) })
             }
-            if (pair.size == 1) r.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
+            if (pair.size == 1) r.addView(View(activity), LinearLayout.LayoutParams(0, dp(74), 1f).apply { marginStart = dp(3); marginEnd = dp(3) })
             col.addView(r)
         }
         scroll.addView(col)
-        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(420)))
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(430)))
         d.show()
     }
 
@@ -319,7 +345,12 @@ class ProSheets(
                 setOnClickListener { d.dismiss(); onOpenUrl(item.url) }
             }
             row.addView(lbl(item.title, 13f, p.text, true).apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(chip("✕", false) { pro.removeReadingItem(item.url); d.dismiss(); showReadingList() })
+            row.addView(ImageView(activity).apply {
+                setImageDrawable(VectorIcons.drawable(activity, VectorIcons.Icon.CLOSE, p.dim, 14))
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                setOnClickListener { pro.removeReadingItem(item.url); d.dismiss(); showReadingList() }
+            }, LinearLayout.LayoutParams(dp(32), dp(32)))
             col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
         }
         scroll.addView(col); root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320))); d.show()
@@ -334,7 +365,7 @@ class ProSheets(
             setPadding(dp(12), dp(10), dp(12), dp(10)); background = cardBg(p.card, p.border, 12)
         }
         root.addView(et, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)).apply { bottomMargin = dp(10) })
-        root.addView(chip(LangManager.tr("Simpan"), true) { pro.saveNotes(et.text.toString()); onToast("✓ Saved"); d.dismiss() },
+        root.addView(chip(LangManager.tr("Simpan"), true) { pro.saveNotes(et.text.toString()); onToast(if (rtl()) "تم الحفظ" else "Saved"); d.dismiss() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         d.show()
     }

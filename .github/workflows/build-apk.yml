@@ -95,7 +95,7 @@ jobs:
             adb wait-for-device
 
             echo "=== 0. the build he already has ==="
-            curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.2.1-123/madify.apk"
+            curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/v1.2.1-125/madify.apk"
             adb install -r prev.apk
             adb shell am start -W -n com.madify.browser/.MainActivity
             sleep 8

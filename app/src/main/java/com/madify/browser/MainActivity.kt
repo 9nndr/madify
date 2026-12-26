@@ -600,7 +600,7 @@ class MainActivity : AppCompatActivity() {
         if (expired.isEmpty()) return; tabs.removeAll(expired.toSet()); CookieManager.getInstance().removeAllCookies(null); webView.clearCache(true)
         if (tabs.isEmpty()) tabs.add(BrowserTab(UUID.randomUUID().toString())); activeTabIndex = activeTabIndex.coerceIn(0, tabs.lastIndex); tabCountBtn.text = tabs.size.toString(); showHome()
     }
-    private fun sleepOtherTabs() { var c = 0; tabs.forEachIndexed { idx, t -> if (idx != activeTabIndex && !t.sleeping && !store.isAwakeSite(t.url)) { t.sleeping = true; c++ } }; webView.freeMemory(); System.gc(); toast("💤 $c") }
+    private fun sleepOtherTabs() { var c = 0; tabs.forEachIndexed { idx, t -> if (idx != activeTabIndex && !t.sleeping && !store.isAwakeSite(t.url)) { t.sleeping = true; c++ } }; webView.freeMemory(); System.gc(); toast("$c") }
     private fun bookmarkCurrentPage() { val t = activeTab(); if (!t.url.startsWith("madify://")) { store.bookmarks.add(Bookmark(t.url, t.title)); store.saveBookmarks(); refreshBookmarkTiles(); toast(LangManager.tr("Simpan")) } }
     private fun showFindDialog() {
         val input = EditText(this).apply { hint = LangManager.tr("Cari di halaman"); inputType = InputType.TYPE_CLASS_TEXT }

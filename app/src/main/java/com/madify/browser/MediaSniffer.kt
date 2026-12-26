@@ -231,7 +231,7 @@ object MediaSniffer {
                         val name = Regex("NAME=\"([^\"]+)\"").find(line)?.groupValues?.get(1) ?: "Audio"
                         if (!uri.isNullOrBlank()) {
                             val absUrl = URL(URL(item.url), uri).toString()
-                            variants.add(QualityVariant("🎵 $name (Audio Only)", absUrl, "m4a", isAudioOnly = true))
+                            variants.add(QualityVariant("$name (Audio Only)", absUrl, "m4a", isAudioOnly = true))
                         }
                     }
                 }

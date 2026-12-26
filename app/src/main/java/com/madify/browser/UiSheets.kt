@@ -13,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.text.SimpleDateFormat
 import java.util.*
@@ -84,13 +85,22 @@ class UiSheets(
                 cornerRadii = floatArrayOf(dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), dp(24).toFloat(), 0f, 0f, 0f, 0f)
             }
         }
-        val handle = View(activity).apply {
+        // Dragging no longer closes a sheet, so there is an explicit close control.
+        val headRow = FrameLayout(activity)
+        headRow.addView(View(activity).apply {
             background = GradientDrawable().apply { setColor(p.border); cornerRadius = dp(3).toFloat() }
-        }
-        root.addView(handle, LinearLayout.LayoutParams(dp(40), dp(4)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(14)
-        })
+        }, FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER))
+        headRow.addView(ImageView(activity).apply {
+            setImageDrawable(VectorIcons.drawable(activity, VectorIcons.Icon.CLOSE, p.dim, 16))
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(7), dp(7), dp(7), dp(7))
+            setOnClickListener { dialog.dismiss() }
+        }, FrameLayout.LayoutParams(dp(34), dp(30), Gravity.END or Gravity.CENTER_VERTICAL))
+        root.addView(headRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)).apply { bottomMargin = dp(8) })
         dialog.setContentView(root)
+        dialog.behavior.isDraggable = false
+        dialog.behavior.skipCollapsed = true
+        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         return dialog to root
     }
 
@@ -444,7 +454,7 @@ class UiSheets(
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(chip(if (rtl()) "خاص" else "Private", false) { dialog.dismiss(); onNewPrivateTab() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(5) })
-        header.addView(chip("🔥 ${LangManager.tr("Tab Bara")}", false) { dialog.dismiss(); onNewEmber() },
+        header.addView(chip("${LangManager.tr("Tab Bara")}", false) { dialog.dismiss(); onNewEmber() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         header.addView(FrameLayout(activity).apply {
             background = gradientCard(t.start, t.end, 17)
