@@ -38,7 +38,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var store: BrowserStore
     private lateinit var downloader: MadifyDownloader
     private lateinit var extManager: ExtensionsManager
+    private lateinit var pro: ProFeatures
     private lateinit var sheets: UiSheets
+    private lateinit var proSheets: ProSheets
+    private lateinit var webSplitContainer: LinearLayout
+    private var secondWebView: WebView? = null
+    private var autoScrollSpeed = 0
+    private var autoRefreshSecs = 0
+    private var autoRefreshCounter = 0
+    private var grayscaleOn = false
+    private var dyslexiaOn = false
+    private var splitOn = false
 
     private lateinit var rootLayout: LinearLayout
     private lateinit var topBar: LinearLayout
@@ -78,6 +88,16 @@ class MainActivity : AppCompatActivity() {
         override fun run() {
             updateClockAndMemory()
             checkEmberTabs()
+            if (autoScrollSpeed > 0 && webView.visibility == View.VISIBLE) {
+                webView.evaluateJavascript("window.scrollBy(0,${autoScrollSpeed * 6});", null)
+            }
+            if (autoRefreshSecs > 0 && activeTab().url != "madify://home") {
+                autoRefreshCounter++
+                if (autoRefreshCounter >= autoRefreshSecs) {
+                    autoRefreshCounter = 0
+                    webView.reload()
+                }
+            }
             handler.postDelayed(this, 1000L)
         }
     }
@@ -88,6 +108,36 @@ class MainActivity : AppCompatActivity() {
         store = BrowserStore(this).apply { loadAll() }
         downloader = MadifyDownloader(this).apply { load() }
         extManager = ExtensionsManager(this).apply { load() }
+        pro = ProFeatures(this).apply { load() }
+        proSheets = ProSheets(
+            activity = this,
+            store = store,
+            pro = pro,
+            downloader = downloader,
+            getWebView = { webView },
+            getUrl = { activeTab().url },
+            getTitle = { activeTab().title },
+            onOpenUrl = { openUrl(it) },
+            onToggleAutoScroll = { spd -> autoScrollSpeed = spd; toast(if (spd == 0) "Auto-Scroll: OFF" else "Auto-Scroll: ON") },
+            onSetAutoRefresh = { s -> autoRefreshSecs = s; autoRefreshCounter = 0; toast(if (s == 0) "Auto-Refresh: OFF" else "Auto-Refresh: ${s}s") },
+            onToggleGrayscale = {
+                grayscaleOn = !grayscaleOn
+                webView.evaluateJavascript(
+                    if (grayscaleOn) "document.documentElement.style.filter='grayscale(100%)';" else "document.documentElement.style.filter='';",
+                    null
+                )
+            },
+            onToggleDyslexia = {
+                dyslexiaOn = !dyslexiaOn
+                val js = if (dyslexiaOn)
+                    "if(!document.getElementById('__md_dys')){const s=document.createElement('style');s.id='__md_dys';s.textContent='*{letter-spacing:0.06em!important;word-spacing:0.14em!important;line-height:1.8!important;}';document.head.appendChild(s);}"
+                else "document.getElementById('__md_dys')?.remove();"
+                webView.evaluateJavascript(js, null)
+            },
+            onToggleSplitScreen = { toggleSplitScreen() },
+            onShowDownloads = { sheets.showDownloads() },
+            onToast = { toast(it) }
+        )
 
         tabs.add(BrowserTab(id = UUID.randomUUID().toString()))
         sheets = UiSheets(
@@ -234,8 +284,9 @@ class MainActivity : AppCompatActivity() {
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                     val url = request?.url?.toString().orEmpty()
+                    MediaSniffer.inspectNetworkUrl(url)
                     if (url.endsWith(".mp4") || url.endsWith(".webm") || url.endsWith(".mp3") || url.contains(".m3u8")) detectedMedia.add(url)
-                    if (store.settings.adblock && BrowserStore.isBlocked(url)) {
+                    if (store.settings.adblock && !pro.isTrusted(activeTab().url) && BrowserStore.isBlocked(url)) {
                         blockedCount++
                         return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
                     }
@@ -257,6 +308,10 @@ class MainActivity : AppCompatActivity() {
                     progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
                     progressBar.progress = newProgress
                 }
+                override fun onConsoleMessage(cm: ConsoleMessage?): Boolean {
+                    cm?.let { pro.logConsole("[${it.messageLevel()}] ${it.message()}") }
+                    return super.onConsoleMessage(cm)
+                }
             }
             setDownloadListener { url, _, cd, mime, _ ->
                 val name = URLUtil.guessFileName(url, cd, mime)
@@ -274,7 +329,9 @@ class MainActivity : AppCompatActivity() {
             isFocusable = false
         }
 
-        contentFrame.addView(webView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+        webSplitContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        webSplitContainer.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        contentFrame.addView(webSplitContainer, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         contentFrame.addView(homeView, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
         contentFrame.addView(nightOverlay, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
 
@@ -302,8 +359,8 @@ class MainActivity : AppCompatActivity() {
         listOf(
             VectorIcons.Icon.BACK to { if (webView.canGoBack()) webView.goBack() else showHome() },
             VectorIcons.Icon.FORWARD to { if (webView.canGoForward()) webView.goForward() },
-            VectorIcons.Icon.REFRESH to { if (activeTab().url != "madify://home") webView.reload() },
-            VectorIcons.Icon.PUZZLE to { sheets.showExtensions() },
+            VectorIcons.Icon.DOWNLOAD to { proSheets.showMediaHub() },
+            VectorIcons.Icon.PUZZLE to { proSheets.showProToolbox() },
             VectorIcons.Icon.SHIELD to { sheets.showSiteShield() },
             VectorIcons.Icon.MENU to { sheets.showMainMenu() }
         ).forEach { (ic, act) ->
@@ -476,9 +533,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun activeTab(): BrowserTab = tabs[activeTabIndex.coerceIn(0, tabs.lastIndex)]
     private fun showHome() { activeTab().url = "madify://home"; activeTab().title = "Madify"; homeView.visibility = View.VISIBLE; webView.visibility = View.GONE; urlInput.setText(""); refreshBookmarkTiles() }
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun toggleSplitScreen() {
+        splitOn = !splitOn
+        if (splitOn) {
+            val w2 = secondWebView ?: WebView(this).apply {
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                webViewClient = WebViewClient()
+                loadUrl("https://www.google.com")
+            }.also { secondWebView = it }
+            if (w2.parent == null) {
+                webSplitContainer.addView(w2, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            }
+            toast("Split-Screen: ON")
+        } else {
+            secondWebView?.let { webSplitContainer.removeView(it) }
+            toast("Split-Screen: OFF")
+        }
+    }
+
     private fun openUrl(url: String) {
         if (url == "madify://home") { showHome(); return }
-        detectedMedia.clear(); activeTab().apply { this.url = url; sleeping = false; lastActiveAt = System.currentTimeMillis() }
+        detectedMedia.clear()
+        MediaSniffer.clear(); activeTab().apply { this.url = url; sleeping = false; lastActiveAt = System.currentTimeMillis() }
         homeView.visibility = View.GONE; webView.visibility = View.VISIBLE
         webView.settings.textZoom = activeTab().zoom; webView.settings.mediaPlaybackRequiresUserGesture = store.settings.noAutoplay
         webView.loadUrl(url); urlInput.setText(url)

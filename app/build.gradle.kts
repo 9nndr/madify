@@ -5,8 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// Release signing comes from the environment (GitHub Actions secrets); the
-// keystore itself is never committed.
+// Release signing comes from the environment (GitHub Actions secrets); the keystore is never committed.
 val releaseKeystore: String? = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() && File(it).exists() }
 
 android {
@@ -17,7 +16,7 @@ android {
         applicationId = "com.madify.browser"
         minSdk = 24
         targetSdk = 35
-        versionCode = 123
+        versionCode = 124
         versionName = "1.2.1"
     }
 
