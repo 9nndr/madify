@@ -7,8 +7,9 @@ PREV="${1:-v1.2.1-127}"
 APK=app-release.apk
 
 dump_ui() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/ui.xml > uidump.txt 2>&1 || true
+  adb pull /sdcard/ui.xml /tmp/ui.xml >> uidump.txt 2>&1 || true
+  ls -l /tmp/ui.xml >> uidump.txt 2>&1 || true
 }
 
 # centre of the first node whose text contains $1 -> sets TX TY, returns 1 when absent
@@ -38,9 +39,9 @@ adb shell screencap -p /sdcard/00-previous.png
 adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
 
 echo "=== 0b. does the installed build show an update card? ==="
+adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 if find_text 'تحديث متاح'; then
   echo "UPDATE CARD FOUND"
-  adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
   adb shell input tap "$TX" "$TY"
   sleep 12
   adb shell screencap -p /sdcard/00b-update-tap.png
@@ -48,7 +49,13 @@ if find_text 'تحديث متاح'; then
   adb shell screencap -p /sdcard/00c-update-ready.png
   adb shell input keyevent 4; sleep 2
 else
-  echo "NO UPDATE CARD on the installed build"
+  echo "NO UPDATE CARD in the UI tree - tapping where the card's button sits (1080x2340)"
+  adb shell input tap 119 349
+  sleep 12
+  adb shell screencap -p /sdcard/00b-update-tap.png
+  sleep 30
+  adb shell screencap -p /sdcard/00c-update-ready.png
+  adb shell input keyevent 4; sleep 2
 fi
 adb logcat -d -v threadtime | grep -i madifyupdater > updater-prev.txt || true
 cat updater-prev.txt || true
@@ -74,7 +81,11 @@ echo "=== 3. the menu sheet, and Settings > About ==="
 adb shell input tap 65 215
 sleep 4
 adb shell screencap -p /sdcard/03-menu.png
-if tap_text 'الإعدادات'; then
+if ! tap_text 'الإعدادات'; then
+  echo "settings tile not in the UI tree - tapping its known position"
+  adb shell input tap 168 1696
+fi
+if true; then
   sleep 5
   adb shell screencap -p /sdcard/13a-settings.png
   found=0
@@ -137,6 +148,7 @@ if grep -E "FATAL EXCEPTION|ANR in com.madify" logcat.txt; then echo "CRASH OR A
 echo "=== process ==="
 adb shell pidof com.madify.browser || echo "process not running"
 
+cp /tmp/ui.xml ui.xml 2>/dev/null || true
 for f in 00-previous 00b-update-tap 00c-update-ready 01-home 02-page 03-menu 13a-settings 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
   adb pull /sdcard/$f.png $f.png || true
 done
