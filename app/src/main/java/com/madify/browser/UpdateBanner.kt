@@ -118,6 +118,12 @@ class UpdateBanner(
         visibility = View.GONE
     }
 
+    /** Start the download as if the card's action had been tapped (used from Settings). */
+    fun beginDownload() {
+        if (visibility != View.VISIBLE) return
+        onAction()
+    }
+
     private fun onAction() {
         val r = release ?: return
         when (state) {

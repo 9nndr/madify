@@ -15,7 +15,7 @@ object VectorIcons {
         DOWNLOAD, SEARCH, TRANSLATE, SETTINGS, CLOSE, PIN, CHECK, GLOBE,
         BACK, FORWARD, REFRESH, PUZZLE, DESKTOP, MOON, BOOK, SHARE, COPY, PRINT, SHIELD, CAMERA,
         IMAGE, LIST, EDIT, PLAY, PAUSE, UP, DOWN, LINK, CHART, PALETTE, CODE, TERMINAL, SPLIT,
-        CONTRAST, FONT, LOCK, CALC, MEDIA
+        CONTRAST, FONT, LOCK, CALC, MEDIA, SEND
     }
 
     fun drawable(context: Context, icon: Icon, color: Int, sizeDp: Int = 20, strokeDp: Float = 1.9f): Drawable {
@@ -49,6 +49,12 @@ object VectorIcons {
                 path.reset()
 
                 when (icon) {
+                    Icon.SEND -> {
+                        path.moveTo(x(21f), y(3.5f)); path.lineTo(x(3.5f), y(10.5f)); path.lineTo(x(10.5f), y(13.5f))
+                        path.lineTo(x(13.5f), y(20.5f)); path.close()
+                        path.moveTo(x(10.5f), y(13.5f)); path.lineTo(x(21f), y(3.5f))
+                    }
+
                     Icon.HOME -> {
                         path.moveTo(x(3f), y(10.5f)); path.lineTo(x(12f), y(3.5f)); path.lineTo(x(21f), y(10.5f))
                         canvas.drawPath(path, p)

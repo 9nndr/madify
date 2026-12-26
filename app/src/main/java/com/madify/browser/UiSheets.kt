@@ -2,6 +2,7 @@ package com.madify.browser
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -66,7 +67,11 @@ class UiSheets(
     private val getDetectedMedia: () -> List<String>,
     private val getUsedMb: () -> Long,
     private val getFreeRamMb: () -> Long,
-    private val onCheckUpdate: () -> Unit = {}
+    private val onCheckUpdate: () -> Unit = {},
+    private val installedVersion: () -> Pair<String, Int> = { "" to 0 },
+    private val knownRelease: () -> UpdateRelease? = { null },
+    private val checkUpdateNow: ((UpdateRelease?) -> Unit) -> Unit = { it(null) },
+    private val startUpdate: (UpdateRelease) -> Unit = {}
 ) {
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
     private fun pal(): Palette = ThemeRegistry.palette(activity, store.settings.mode, store.settings.accent)
@@ -645,8 +650,80 @@ class UiSheets(
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             }
             7 -> {
-                box.addView(label("Madify Android v2.0", 17f, p.text, true))
-                box.addView(label("Themes: 12 exact gradients\nWallpapers: 6 procedural fbm shaders\nLanguages: 6 (incl. Arabic RTL)\nExtensions: 10 built-in + Custom JS/Userscripts\nAdblock: ${BrowserStore.BLOCKED.size} domains\nFeatures: In-page translate, Reader, Force Dark, Night filter, Desktop mode, Video speed, Offline save, Screenshot, Print/PDF", 12.5f, p.dim).apply { setPadding(0, dp(8), 0, dp(8)) })
+                val t = theme()
+                val idCard = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    setPadding(dp(18), dp(24), dp(18), dp(18)); background = cardBg(p.card, p.border, 18)
+                }
+                idCard.addView(label("\uD80C\uDDA9\uD835\uDC68 \uD835\uDC75 \uD835\uDC70 \uD835\uDC79\uD80C\uDDAA", 24f, p.text, true).apply { gravity = Gravity.CENTER })
+                idCard.addView(label("Madify", 10.5f, p.dim).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0) })
+                val contact = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(12), dp(10), dp(12), dp(10)); background = cardBg(p.surface, p.border, 14)
+                    setOnClickListener {
+                        runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/k9_9i"))) }
+                    }
+                }
+                val badge = FrameLayout(activity).apply {
+                    background = cardBg(t.start, null, 15)
+                    addView(iconView(VectorIcons.Icon.SEND, Color.WHITE, 15), FrameLayout.LayoutParams(dp(17), dp(17), Gravity.CENTER))
+                }
+                contact.addView(badge, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(10) })
+                contact.addView(label("Telegram", 13f, p.text, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                idCard.addView(contact, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) })
+                box.addView(idCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
+
+                val (curName, curCode) = installedVersion()
+                val known = knownRelease()
+                fun versionCard(value: TextView, key: String): LinearLayout {
+                    val row = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(14), dp(13), dp(14), dp(13))
+                    }
+                    row.addView(label(key, 12.5f, p.dim), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    row.addView(value, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                    return row
+                }
+                val curVal = label("$curName · $curCode", 12.5f, p.text, true)
+                val latVal = label(known?.let { "${it.versionName} · ${it.versionCode}" } ?: "—", 12.5f, p.text, true)
+                val vers = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; background = cardBg(p.card, p.border, 16) }
+                vers.addView(versionCard(curVal, if (rtl()) "الإصدار الحالي" else "Installed"))
+                vers.addView(View(activity).apply { setBackgroundColor(p.border) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+                vers.addView(versionCard(latVal, if (rtl()) "آخر إصدار" else "Latest"))
+                box.addView(vers, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
+
+                val status = label("", 11.5f, p.dim).apply { gravity = Gravity.CENTER; setPadding(0, dp(9), 0, 0) }
+                val nowBtn = TextView(activity).apply {
+                    text = if (rtl()) "تحديث الآن" else "Update now"
+                    textSize = 13.5f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                    setPadding(dp(16), dp(12), dp(16), dp(12)); background = gradientCard(t.start, t.end, 14)
+                    visibility = View.GONE
+                }
+                box.addView(nowBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
+
+                val checkBtn = gradButton(if (rtl()) "التحقق من التحديث" else "Check for updates") {
+                    status.setTextColor(p.dim)
+                    status.text = if (rtl()) "جارٍ التحقق…" else "Checking…"
+                    checkUpdateNow { r ->
+                        activity.runOnUiThread {
+                            if (r != null) {
+                                latVal.text = "${r.versionName} · ${r.versionCode}"
+                                status.setTextColor(t.start)
+                                status.text = if (rtl()) "يوجد إصدار أحدث" else "A newer build is out"
+                                nowBtn.visibility = View.VISIBLE
+                                nowBtn.setOnClickListener { dialog.dismiss(); startUpdate(r) }
+                            } else {
+                                val k = knownRelease()
+                                latVal.text = k?.let { "${it.versionName} · ${it.versionCode}" } ?: "$curName · $curCode"
+                                status.setTextColor(p.dim)
+                                status.text = if (rtl()) "أنت على آخر إصدار" else "You are up to date"
+                                nowBtn.visibility = View.GONE
+                            }
+                        }
+                    }
+                }
+                box.addView(checkBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+                box.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
     }

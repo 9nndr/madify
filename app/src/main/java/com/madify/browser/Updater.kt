@@ -87,6 +87,9 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
         codeOf(context.packageManager.getPackageInfo(context.packageName, 0))
     }.getOrDefault(0)
 
+    /** The last release this device learned about, from disk: no network, safe on the UI thread. */
+    fun latestKnown(): UpdateRelease? = UpdateRelease.fromJson(prefs.getString(KEY_CACHED, null))
+
     fun installedVersionName(): String = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }.getOrDefault("")

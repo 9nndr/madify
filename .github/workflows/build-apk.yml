@@ -119,12 +119,14 @@ jobs:
               C=$(printf '%s' "$B" | grep -o '[0-9]\+,[0-9]\+' | head -2 | tr '\n' ' ')
               X=$(printf '%s' "$C" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[1]+b[1])/2}')
               Y=$(printf '%s' "$C" | awk '{split($1,a,","); split($2,b,","); printf "%d", (a[2]+b[2])/2}')
+              adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
               echo "tapping the update card at $X $Y"
               adb shell input tap "$X" "$Y"
               sleep 12
               adb shell screencap -p /sdcard/00b-update-tap.png
               sleep 30
               adb shell screencap -p /sdcard/00c-update-ready.png
+              adb shell input keyevent 4; sleep 2
             else
               echo "NO UPDATE CARD on the installed build"
             fi

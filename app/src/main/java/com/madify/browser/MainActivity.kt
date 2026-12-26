@@ -12,6 +12,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -186,7 +187,19 @@ class MainActivity : AppCompatActivity() {
             getDetectedMedia = { detectedMedia.toList() },
             getUsedMb = { currentUsedMb() },
             getFreeRamMb = { freeRamMb() },
-            onCheckUpdate = { checkForUpdate() }
+            onCheckUpdate = { checkForUpdate() },
+            installedVersion = {
+                runCatching {
+                    val pi = packageManager.getPackageInfo(packageName, 0)
+                    val code = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
+                    (pi.versionName ?: "") to code
+                }.getOrDefault("" to 0)
+            },
+            knownRelease = { if (::updater.isInitialized) updater.latestKnown() else null },
+            checkUpdateNow = { cb -> if (::updater.isInitialized) updater.check(force = true) { r -> cb(r) } else cb(null) },
+            startUpdate = { r ->
+                if (::updateBanner.isInitialized) { updateBanner.showRelease(r); updateBanner.beginDownload() }
+            }
         )
 
         buildUi()
