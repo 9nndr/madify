@@ -93,6 +93,13 @@ else
   for i in 1 2 3 4 5 6; do
     sleep 5
     adb shell screencap -p /sdcard/00b-update-tap-$i.png
+    {
+      echo "--- t+$((i*5))s"
+      echo "pid: $(adb shell pidof com.madify.browser)"
+      adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || true
+      adb shell dumpsys activity activities | grep -E "ResumedActivity" | head -2 || true
+      adb logcat -d -v threadtime | grep -iE "MadifyUpdater|packageinstaller|INSTALL_FAILED|SecurityException" | tail -8
+    } >> tap-trace.txt 2>&1
   done
   sleep 20
   adb shell screencap -p /sdcard/00c-update-ready.png
@@ -199,7 +206,7 @@ echo "=== process ==="
 adb shell pidof com.madify.browser || echo "process not running"
 
 cp /tmp/ui.xml ui.xml 2>/dev/null || true
-for f in 00-previous 00b-update-tap-1 00b-update-tap-2 00b-update-tap-3 00b-update-tap-4 00b-update-tap-5 00b-update-tap-6 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
+for f in 00-previous tap-trace.txt 00b-update-tap-1 00b-update-tap-2 00b-update-tap-3 00b-update-tap-4 00b-update-tap-5 00b-update-tap-6 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
   adb pull /sdcard/$f.png $f.png || true
 done
 ls -l *.png || true
