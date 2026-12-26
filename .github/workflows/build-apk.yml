@@ -143,6 +143,20 @@ jobs:
             adb shell input keyevent 4
             sleep 2
 
+            echo "=== 3d. Pro Toolbox from the bottom bar ==="
+            adb shell input tap 460 2150
+            sleep 4
+            adb shell screencap -p /sdcard/07-protoolbox.png
+            adb shell input keyevent 4
+            sleep 2
+
+            echo "=== 3e. Media Hub from the bottom bar ==="
+            adb shell input tap 632 2150
+            sleep 4
+            adb shell screencap -p /sdcard/08-mediahub.png
+            adb shell input keyevent 4
+            sleep 2
+
             echo "=== 4. warm VIEW intent while the app is already running ==="
             adb shell am start -W -a android.intent.action.VIEW -d "https://example.org/" -n com.madify.browser/.MainActivity
             sleep 10
@@ -156,7 +170,7 @@ jobs:
             echo "=== process ==="
             adb shell pidof com.madify.browser || echo "process not running"
 
-            for f in 00-previous 01-home 02-page 03-menu 05-extensions 06-translate 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
+            for f in 00-previous 01-home 02-page 03-menu 05-extensions 06-translate 07-protoolbox 08-mediahub 04-warm-intent; do adb pull /sdcard/$f.png $f.png || true; done
 
       - uses: actions/upload-artifact@v4
         if: always()
