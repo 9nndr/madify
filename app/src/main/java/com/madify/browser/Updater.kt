@@ -249,6 +249,7 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
                     setRequestProperty("User-Agent", "Madify-Android-Updater")
                 }
                 val code = conn.responseCode
+                android.util.Log.d("MadifyUpdater", "download: HTTP $code from ${release.apkUrl}")
                 if (code != 200) { onError("تعذّر تنزيل التحديث"); return@execute }
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.sizeBytes
                 var read = 0L
@@ -320,12 +321,14 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
     /** Hands the validated file to the system installer. Android shows its own confirmation. */
     fun install(apk: File): Boolean = runCatching {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apk)
+        android.util.Log.d("MadifyUpdater", "install: uri=$uri bytes=${apk.length()}")
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
+        android.util.Log.d("MadifyUpdater", "install: the system installer was asked to open")
         true
-    }.getOrDefault(false)
+    }.onFailure { android.util.Log.d("MadifyUpdater", "install failed: ${it.javaClass.simpleName} ${it.message}") }.getOrDefault(false)
 }

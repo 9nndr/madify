@@ -23,6 +23,17 @@ find_text() {
   return 0
 }
 
+# the app must actually be the focused window before we touch it
+ensure_foreground() {
+  for i in 1 2 3 4 5 6; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*madify"; then return 0; fi
+    adb shell am start -W -n com.madify.browser/.MainActivity >/dev/null 2>&1
+    sleep 6
+  done
+  echo "ensure_foreground: the app never took the focus"
+  return 1
+}
+
 tap_text() {
   if find_text "$1"; then adb shell input tap "$TX" "$TY"; return 0; fi
   echo "tap_text: '$1' not on screen"
@@ -36,7 +47,8 @@ for i in $(seq 1 30); do
   sleep 2
 done
 adb shell input keyevent 82 >/dev/null 2>&1 || true
-sleep 10
+# the system keeps settling long after boot_completed: setup wizard, launcher restarts, dexopt
+sleep 45
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
@@ -46,7 +58,8 @@ curl -sSL -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download
 ls -l prev.apk
 adb install -r prev.apk || exit 1
 adb shell am start -W -n com.madify.browser/.MainActivity
-sleep 10
+sleep 12
+ensure_foreground || true
 adb shell screencap -p /sdcard/00-previous.png
 adb shell dumpsys package com.madify.browser | grep -m3 -E "versionCode|versionName|firstInstallTime|lastUpdateTime" || true
 
@@ -54,6 +67,7 @@ echo "=== 0b. does the installed build show an update card? ==="
 adb shell appops set com.madify.browser REQUEST_INSTALL_PACKAGES allow || true
 if find_text 'تحديث متاح'; then
   echo "UPDATE CARD FOUND"
+  ensure_foreground || true
   if find_text '=تحديث'; then
     echo "tapping the card's button"
     adb shell input tap "$TX" "$TY"
@@ -76,10 +90,13 @@ if find_text 'تحديث متاح'; then
 else
   echo "NO UPDATE CARD in the UI tree - tapping where the card's button sits (1080x2340)"
   adb shell input tap 119 349
-  sleep 12
-  adb shell screencap -p /sdcard/00b-update-tap.png
-  sleep 30
+  for i in 1 2 3 4 5 6; do
+    sleep 5
+    adb shell screencap -p /sdcard/00b-update-tap-$i.png
+  done
+  sleep 20
   adb shell screencap -p /sdcard/00c-update-ready.png
+  adb shell dumpsys window | grep -E "mCurrentFocus" || true
   adb shell input keyevent 4; sleep 2
 fi
 adb logcat -d -v threadtime | grep -i madifyupdater > updater-prev.txt || true
@@ -182,7 +199,7 @@ echo "=== process ==="
 adb shell pidof com.madify.browser || echo "process not running"
 
 cp /tmp/ui.xml ui.xml 2>/dev/null || true
-for f in 00-previous 00b-update-tap 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
+for f in 00-previous 00b-update-tap-1 00b-update-tap-2 00b-update-tap-3 00b-update-tap-4 00b-update-tap-5 00b-update-tap-6 00c-update-ready 01-home 02-page 03-menu 13a-settings 13b-tabs 13-about 14-about-scrolled 05-extensions 07-protoolbox 08-mediahub 04-warm-intent; do
   adb pull /sdcard/$f.png $f.png || true
 done
 ls -l *.png || true
