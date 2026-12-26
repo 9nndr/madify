@@ -382,7 +382,7 @@ class MainActivity : AppCompatActivity() {
         bottomBar.removeAllViews()
         listOf(
             VectorIcons.Icon.BACK to { if (webView.canGoBack()) webView.goBack() else showHome() },
-            VectorIcons.Icon.FORWARD to { if (webView.canGoForward()) webView.goForward() },
+            VectorIcons.Icon.REFRESH to { if (activeTab().url != "madify://home") webView.reload() },
             VectorIcons.Icon.DOWNLOAD to { proSheets.showMediaHub() },
             VectorIcons.Icon.PUZZLE to { proSheets.showProToolbox() },
             VectorIcons.Icon.SHIELD to { sheets.showSiteShield() },

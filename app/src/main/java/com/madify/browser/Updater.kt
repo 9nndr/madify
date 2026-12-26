@@ -121,8 +121,13 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
     }
 
     private fun newer(r: UpdateRelease?): UpdateRelease? {
-        if (r == null) return null
-        return if (r.versionCode > installedVersionCode()) r else null
+        val installed = installedVersionCode()
+        if (r == null) {
+            android.util.Log.d("MadifyUpdater", "no release known, installed=$installed")
+            return null
+        }
+        android.util.Log.d("MadifyUpdater", "release=${r.versionCode} installed=$installed")
+        return if (r.versionCode > installed) r else null
     }
 
     /** Null on any failure: offline, rate limit, bad JSON, missing asset. Never throws. */
@@ -136,7 +141,9 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
             instanceFollowRedirects = true
         }
         try {
-            if (conn.responseCode != 200) return@runCatching null
+            val code = conn.responseCode
+            android.util.Log.d("MadifyUpdater", "GET releases/latest -> HTTP $code")
+            if (code != 200) return@runCatching null
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             val o = JSONObject(body)
             val tag = o.optString("tag_name", "")
@@ -156,6 +163,7 @@ class Updater(private val context: Context, private val repo: String = "9nndr/ma
                 }
             }
             if (apkUrl.isBlank()) return@runCatching null
+            android.util.Log.d("MadifyUpdater", "latest tag=$tag versionCode=$versionCode apk=$apkUrl")
             UpdateRelease(
                 versionCode = versionCode,
                 versionName = tag.removePrefix("v").substringBeforeLast("-").ifBlank { tag },
