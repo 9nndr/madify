@@ -113,38 +113,51 @@ class ProFeatures(private val context: Context) {
             return buildString { repeat(length) { append(chars[rng.nextInt(chars.length)]) } }
         }
 
-        /** Tiny safe arithmetic evaluator supporting + - * / ( ) */
+        /**
+         * Tiny safe arithmetic evaluator supporting + - * / ( )
+         *
+         * The three parser functions are mutually recursive, which Kotlin does not allow for
+         * local functions (a local function cannot reference one declared later), so they live
+         * here as private members that share a cursor. The grammar and the arithmetic are his,
+         * unchanged.
+         */
+        private var mathPos = 0
+
+        private fun mPeek(s: String) = if (mathPos < s.length) s[mathPos] else '\u0000'
+
+        private fun mParseExpr(s: String): Double {
+            var x = mParseTerm(s)
+            while (true) when (mPeek(s)) {
+                '+' -> { mathPos++; x += mParseTerm(s) }
+                '-' -> { mathPos++; x -= mParseTerm(s) }
+                else -> return x
+            }
+        }
+
+        private fun mParseTerm(s: String): Double {
+            var x = mParseFactor(s)
+            while (true) when (mPeek(s)) {
+                '*' -> { mathPos++; x *= mParseFactor(s) }
+                '/' -> { mathPos++; x /= mParseFactor(s) }
+                else -> return x
+            }
+        }
+
+        private fun mParseFactor(s: String): Double {
+            if (mPeek(s) == '+') { mathPos++; return mParseFactor(s) }
+            if (mPeek(s) == '-') { mathPos++; return -mParseFactor(s) }
+            if (mPeek(s) == '(') { mathPos++; val x = mParseExpr(s); if (mPeek(s) == ')') mathPos++; return x }
+            val start = mathPos
+            while (mPeek(s).isDigit() || mPeek(s) == '.') mathPos++
+            return s.substring(start, mathPos).toDouble()
+        }
+
         fun evalMath(expr: String): String? {
             val s = expr.replace(" ", "").replace("×", "*").replace("÷", "/")
             if (s.isEmpty() || !s.matches(Regex("[0-9.+\\-*/()]+"))) return null
             return runCatching {
-                var pos = 0
-                fun peek() = if (pos < s.length) s[pos] else '\u0000'
-                fun parseExpr(): Double {
-                    var x = parseTerm()
-                    while (true) when (peek()) {
-                        '+' -> { pos++; x += parseTerm() }
-                        '-' -> { pos++; x -= parseTerm() }
-                        else -> return x
-                    }
-                }
-                fun parseTerm(): Double {
-                    var x = parseFactor()
-                    while (true) when (peek()) {
-                        '*' -> { pos++; x *= parseFactor() }
-                        '/' -> { pos++; x /= parseFactor() }
-                        else -> return x
-                    }
-                }
-                fun parseFactor(): Double {
-                    if (peek() == '+') { pos++; return parseFactor() }
-                    if (peek() == '-') { pos++; return -parseFactor() }
-                    if (peek() == '(') { pos++; val x = parseExpr(); if (peek() == ')') pos++; return x }
-                    val start = pos
-                    while (peek().isDigit() || peek() == '.') pos++
-                    return s.substring(start, pos).toDouble()
-                }
-                val res = parseExpr()
+                mathPos = 0
+                val res = mParseExpr(s)
                 if (res % 1.0 == 0.0) res.toLong().toString() else String.format("%.4f", res).trimEnd('0').trimEnd('.')
             }.getOrNull()
         }

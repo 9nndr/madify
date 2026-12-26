@@ -312,14 +312,14 @@ class ProSheets(
         val (d, root) = newSheet(); val p = pal()
         root.addView(lbl(if (rtl()) "قائمة القراءة (${pro.readingList.size})" else "Reading List (${pro.readingList.size})", 17f, p.text, true).apply { setPadding(0, 0, 0, dp(10)) })
         val scroll = ScrollView(activity); val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        pro.readingList.forEach { it ->
+        pro.readingList.forEach { item ->
             val row = LinearLayout(activity).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(10), dp(10)); background = cardBg(p.card, p.border, 12)
-                setOnClickListener { d.dismiss(); onOpenUrl(it.url) }
+                setOnClickListener { d.dismiss(); onOpenUrl(item.url) }
             }
-            row.addView(lbl(it.title, 13f, p.text, true).apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            row.addView(chip("✕", false) { pro.removeReadingItem(it.url); d.dismiss(); showReadingList() })
+            row.addView(lbl(item.title, 13f, p.text, true).apply { setSingleLine(true); ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(chip("✕", false) { pro.removeReadingItem(item.url); d.dismiss(); showReadingList() })
             col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
         }
         scroll.addView(col); root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320))); d.show()
